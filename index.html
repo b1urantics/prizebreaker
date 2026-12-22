@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" data-app="cf3809">
+<head>
+<meta charset="utf-8">
+<title>Prizebreaker</title>
+<meta name="description" content="Play full card games against the Prizebreaker bot.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Prizebreaker">
+<meta name="theme-color" content="#0f3036">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f3036'/%3E%3Cpath d='M18 10h28a4 4 0 0 1 4 4v14l-9 5 5 6-10 4 3 11H18a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z' fill='%23f3efe4'/%3E%3Cpath d='M50 34v16a4 4 0 0 1-4 4h-3l-2-9 9-4-4-4z' fill='%23ff6a4d'/%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home" class="page"></main>
+<main id="table" hidden>
+  <section id="bb" class="bench" aria-label="Bot's Bench"></section>
+  <section id="ba" class="front" aria-label="Bot's Active Spot"></section>
+  <section id="mid"></section>
+  <section id="ma" class="front" aria-label="Your Active Spot"></section>
+  <section id="mb" class="bench" aria-label="Your Bench"></section>
+  <section id="hand" aria-label="Your hand"></section>
+</main>
+<aside id="side" aria-label="Card and log"><div class="see"></div><div class="lg"></div></aside>
+<div id="stage" aria-live="polite"></div>
+<div id="toast" role="status"></div>
+<div id="shade" hidden></div>
+<section id="sheet" role="dialog" aria-modal="true" hidden></section>
+<noscript>This table needs JavaScript.</noscript>
+<script src="text.js"></script>
+<script src="store.js"></script>
+<script src="images.js"></script>
+<script src="app.js"></script>
+<script src="table.js"></script>
+<script src="carry.js"></script>
+<script src="desk.js"></script>
+<script src="home.js"></script>
+<script src="shell.js"></script>
+</body>
+</html>

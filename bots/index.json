@@ -1,0 +1,88 @@
+{
+ "name": "Prizebreaker",
+ "latest": "1.1",
+ "versions": [
+  {
+   "v": "1.0",
+   "dir": "bots/v1.0",
+   "date": "2026-12-22",
+   "changed": "First version you can play. It learned from about a million practice games against itself, and has its own players for Slowking, N's Zoroark, Basic Box, Festival Lead and Talonflame.",
+   "measured": [
+    "Beat the first bot in this project in 89 of 100 games, on all 28 decks.",
+    "Beat the second bot in 92 of 120 games, on the six decks that bot knows.",
+    "Not tested against a person yet. Your games here are the first."
+   ],
+   "players": {
+    "base": "base",
+    "basic_box": "basic_box",
+    "festival_a": "festival_a",
+    "slowking": "slowking",
+    "talonflame": "talonflame",
+    "zoroark": "zoroark"
+   },
+   "bytes": {
+    "engine.wasm": 758064,
+    "cards.json": 129059,
+    "net": 4240322
+   },
+   "think": {
+    "sims": 64,
+    "top": 5,
+    "turns": 2,
+    "tau": 0.05,
+    "minp": 0.02,
+    "cap": 4000
+   }
+  },
+  {
+   "v": "1.1",
+   "dir": "bots/v1.1",
+   "date": "2026-12-22",
+   "changed": "24 decks now have their own trained player, up from 5. It also learned 4 new decks: Team Rocket’s Mewtwo ex, Greninja ex, Alakazam Dusknoir and a second Mega Lucario ex list.",
+   "measured": [
+    "Won 54.5% of 2,048 games against 1.0, on the same deals and in every matchup. The true figure is probably between 52.7% and 56.3%.",
+    "Not tested against a strong person."
+   ],
+   "players": {
+    "alakazam_dusknoir": "alakazam_dusknoir",
+    "alakazam_g": "alakazam_g",
+    "basic_box": "basic_box",
+    "beedrill": "beedrill",
+    "crustle": "crustle",
+    "dhelmise": "dhelmise",
+    "dragapult": "dragapult",
+    "dragapult_blaziken": "dragapult_blaziken",
+    "dragapult_dusknoir": "dragapult_dusknoir",
+    "dudunsparce": "dudunsparce",
+    "festival_a": "bots/v1.0/festival_a",
+    "garchomp": "garchomp",
+    "greninja_ex": "greninja_ex",
+    "honchkrow": "honchkrow",
+    "hydrapple": "hydrapple",
+    "lopunny": "lopunny",
+    "lucario": "lucario",
+    "rayquaza": "rayquaza",
+    "rocket_mewtwo": "rocket_mewtwo",
+    "sharpedo": "sharpedo",
+    "slowking": "bots/v1.0/slowking",
+    "talonflame": "talonflame",
+    "typhlosion": "typhlosion",
+    "zoroark": "zoroark",
+    "base": "bots/v1.0/base"
+   },
+   "bytes": {
+    "engine.wasm": 783560,
+    "cards.json": 139078,
+    "net": 4240322
+   },
+   "think": {
+    "sims": 64,
+    "top": 5,
+    "turns": 2,
+    "tau": 0.05,
+    "minp": 0.02,
+    "cap": 4000
+   }
+  }
+ ]
+}
