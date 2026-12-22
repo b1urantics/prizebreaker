@@ -60,7 +60,16 @@ const pip = (t) => { const x = TYPES[t] || TYPES.Colorless; return `<i class="pi
 const nm = (i) => (i >= 0 && cards[i] ? cards[i].name : 'a card');
 
 const art = (i) => { const u = window.Pics?.url(i); return u ? `<span class="art" style="background-image:url(${u})"></span>` : ''; };
-const face = (c) => `<span class="nm" style="${snug(c.name, 13, 74)}">${esc(c.name)}</span>${art(c.i)}<span class="sub">${isMon(c) ? `${kind(c)}, ${c.hp} HP` : esc(kind(c))}</span>`;
+/** The card's own design, for when there is no image: colour by type, HP, what it does and what that costs. Plain shapes of our own. */
+const GLYPH = { Item: '<path d="M4 9l8-5 8 5v8l-8 4-8-4z"/><path d="M4 9l8 4 8-4M12 13v8"/>', Supporter: '<path d="M4 5h16v11h-8l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>', Stadium: '<path d="M3 20h18M5 20V9m14 11V9M3 9l9-5 9 5z"/><path d="M10 20v-6h4v6"/>', 'Pokémon Tool': '<path d="M9.5 14.5l5-5M8 11l-3 3a3.5 3.5 0 0 0 5 5l3-3M16 13l3-3a3.5 3.5 0 0 0-5-5l-3 3"/>' };
+const dots = (l) => (l.length ? l.map((t) => { const x = TYPES[t] || TYPES.Colorless; return `<i style="--t:${x[1]}">${x[0][0]}</i>`; }).join('') : '<i class="z">0</i>');
+const gives = (c) => typeOf(c), sort = (c) => (c.subtypes || []).find((s) => GLYPH[s]) || 'Item';
+function plate(c) {
+  if (isMon(c)) return `<span class="plate m"><span class="hp"><small>${esc(kind(c))}</small><b>${c.hp}</b></span>${(c.abilities || []).slice(0, 1).map((x) => `<span class="ab"><em>Ability</em> ${esc(x.name)}</span>`).join('')}${(c.attacks || []).map((x) => `<span class="at1"><span class="co">${dots(x.cost || [])}</span><span class="an">${esc(x.name)}</span><b>${esc(x.damage || '')}</b></span>`).join('')}</span>`;
+  const text = (c.rules || []).find((r) => !/^You may play/.test(r)) || ''; if (c.supertype === 'Energy') { const x = TYPES[gives(c)] || TYPES.Colorless, basic = (c.subtypes || []).includes('Basic'); return `<span class="plate e"><span class="disc" style="--t:${x[1]}">${x[0][0]}</span>${basic ? '' : `<span class="tx">${esc(text)}</span>`}<small>${esc(kind(c))}</small></span>`; }
+  return `<span class="plate r"><span class="kd"><svg viewBox="0 0 24 24" aria-hidden="true">${GLYPH[sort(c)]}</svg>${esc(kind(c))}</span><span class="tx">${esc(text)}</span></span>`;
+}
+const face = (c) => `<span class="nm" style="${snug(c.name, 13, 74)}">${esc(c.name)}</span>${art(c.i) ? `${art(c.i)}<span class="sub">${isMon(c) ? `${kind(c)}, ${c.hp} HP` : esc(kind(c))}</span>` : plate(c)}`;
 function tile(i, n, at) { const c = cards[i], b = el(`<button class="tile${window.Pics?.url(i) ? ' pic' : ''}" style="--t:${tint(c)}">${face(c)}${n > 1 ? `<span class="n">×${n}</span>` : ''}${at ? `<span class="at">${esc(at)}</span>` : ''}</button>`); b._c = i; b.setAttribute('aria-label', c.name + (n > 1 ? `, ${n} copies` : '') + (at ? `, ${at}` : '')); return b; }
 function fullCard(i, s) {
   const c = cards[i], u = window.Pics?.url(i), cost = (a) => (a.cost || []).map(pip).join('') || '<span class="k">Free</span>';
@@ -73,7 +82,7 @@ function fullCard(i, s) {
   let on = '';
   if (s) { const fx = { cant_attack: 'Can’t attack this turn or next.', cant_use: 'One of its attacks is locked.', cant_retreat: 'Can’t retreat.', prevent_damage: 'Protected from attack damage and effects.', damage_reduce: 'Takes less damage.', atk_minus: 'Its attacks do less damage.' };
     on = `<div class="full now"><div class="in"><div><b class="hpl">${s.hp - s.dmg}</b> of ${s.hp} HP left${s.dmg ? `, <b>${s.dmg} damage</b>` : ''}</div>${s.energy.length ? `<div>Energy: ${esc(listed(s.energy.map(nm)))}</div>` : ''}${s.tools.length ? `<div>Tool: ${esc(listed(s.tools.map(nm)))}</div>` : ''}${s.stack.length > 1 ? `<div>Evolved from: ${esc(s.stack.slice(0, -1).map(nm).join(', '))}</div>` : ''}${s.fx.map((f) => `<div>${fx[f[0]] || ''}</div>`).join('')}</div></div>`; }
-  return on + (u ? `<img class="shot" src="${u}" data-big="${i}" alt="${esc(c.name)}. Tap to fill the screen.">` : '') + `<div class="full" style="--t:${tint(c)}"><div class="top"><b>${esc(c.name)}</b><span>${isMon(c) ? `${c.hp} HP` : ''}</span></div><div class="in">${body.join('')}</div></div>`;
+  return on + (u ? `<img class="shot" src="${u}" data-big="${i}" alt="${esc(c.name)}. Tap to fill the screen.">` : '') + `<div class="full" style="--t:${tint(c)}"><div class="top"><b>${esc(c.name)}</b><span>${isMon(c) ? `${c.hp} HP ${pip(typeOf(c))}` : c.supertype === 'Trainer' ? `<svg viewBox="0 0 24 24" class="gl" aria-hidden="true">${GLYPH[sort(c)]}</svg>` : pip(typeOf(c))}</span></div><div class="in">${body.join('')}</div></div>`;
 }
 
 // ------------------------------------------------------------------------------------------ sheets, toasts, the centre stage
