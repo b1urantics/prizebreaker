@@ -1,6 +1,6 @@
 {
  "name": "Prizebreaker",
- "latest": "1.2",
+ "latest": "1.3",
  "versions": [
   {
    "v": "1.0",
@@ -139,6 +139,70 @@
     "turns": 2,
     "tau": 0.05,
     "minp": 0.02,
+    "cap": 4000,
+    "flat": 1,
+    "pz": 0.02,
+    "spd": 0.01,
+    "win": 3,
+    "ws": 200
+   }
+  },
+  {
+   "v": "1.3",
+   "dir": "bots/v1.3",
+   "date": "2026-12-22",
+   "changed": "It now weighs every legal move. 1.2 only tried the five its instinct liked best, and the best move was often among the ones it skipped. It thinks about four times as much each turn. When your search finds nothing to take, you now see what is left in your deck.",
+   "measured": [
+    "Won 62.8% of 2,048 games against 1.2, on the same deals and in every matchup. The true figure is probably between 61.1% and 64.5%.",
+    "A typical turn took 0.6 seconds in our test, the longest 5.1.",
+    "Not tested against a strong person."
+   ],
+   "players": {
+    "alakazam": "bots/v1.2/alakazam_g",
+    "alakazam_dusknoir": "alakazam_dusknoir",
+    "alakazam_g": "alakazam_g",
+    "base": "bots/v1.0/base",
+    "basic_box": "basic_box",
+    "beedrill": "beedrill",
+    "crustle": "crustle",
+    "dhelmise": "dhelmise",
+    "dragapult": "dragapult",
+    "dragapult_blaziken": "dragapult_blaziken",
+    "dragapult_dusknoir": "dragapult_dusknoir",
+    "dragapult_g": "bots/v1.2/dragapult_g",
+    "dudunsparce": "bots/v1.2/dudunsparce",
+    "excadrill": "excadrill",
+    "festival": "bots/v1.2/festival",
+    "festival_a": "festival_a",
+    "festival_b": "bots/v1.2/festival",
+    "garchomp": "garchomp",
+    "greninja": "bots/v1.2/greninja",
+    "greninja_ex": "greninja_ex",
+    "honchkrow": "honchkrow",
+    "hydrapple": "hydrapple",
+    "lopunny": "lopunny",
+    "lucario": "lucario",
+    "lucario_dudunsparce": "lucario_dudunsparce",
+    "rayquaza": "rayquaza",
+    "rocket_mewtwo": "rocket_mewtwo",
+    "sharpedo": "sharpedo",
+    "slowking": "slowking",
+    "talonflame": "talonflame",
+    "typhlosion": "typhlosion",
+    "venusaur": "venusaur",
+    "zoroark": "zoroark"
+   },
+   "bytes": {
+    "engine.wasm": 843741,
+    "cards.json": 139078,
+    "net": 4240322
+   },
+   "think": {
+    "sims": 256,
+    "top": 30,
+    "turns": 2,
+    "tau": 0.01,
+    "minp": 0,
     "cap": 4000,
     "flat": 1,
     "pz": 0.02,
