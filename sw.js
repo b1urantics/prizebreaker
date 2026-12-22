@@ -1,5 +1,5 @@
 // Keeps the app itself on the phone, so it opens with no connection. Bot files are kept by the page (IndexedDB).
-const V = 'art2-b13', SHELL = ["index.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "app.js", "carry.js", "desk.js", "home.js", "images.js", "card-art.js", "art/manifest.json", "shell.js", "store.js", "table.js", "text.js", "worker.js", "bots/index.json"];
+const V = 'art2-b14', SHELL = ["index.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "app.js", "crew.js", "carry.js", "desk.js", "home.js", "images.js", "card-art.js", "art/manifest.json", "shell.js", "store.js", "table.js", "text.js", "worker.js", "bots/index.json"];
 self.addEventListener('install', (e) => e.waitUntil(caches.open('app-' + V).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('app-') && k !== 'app-' + V).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('message', (e) => { if (e.data === 'go') self.skipWaiting(); });

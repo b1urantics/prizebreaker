@@ -77,7 +77,7 @@ const Carry = (() => {
   async function relog(g) {
     const v = index.versions.find((x) => x.dir === g.dir); if (!v) throw new Error('That bot version isn’t here.'); await loadBot(v, 'none', () => {}); const G = game, O = V, B = BOT; BOT = g.bot; game = { log: [] };
     try {
-      const d = await call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); dealt(g.h, g.b, v.v, d, g.how, g.first); await call({ op: 'first', v: g.first }); V = await call({ op: 'view' }); if (V.turn > 0) opening();
+      const d = await call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); dealt(g.h, g.b, v.v, d, g.how, g.first, await call({ op: 'first', v: g.first })); V = await call({ op: 'view' }); if (V.turn > 0) opening();
       for (const i of g.ch) { const p = V.who, r = await call({ op: 'step', i }), was = V.turn, add = lines(V.turn === 0 ? r.ev.filter((e) => e.t !== 'mv' || e.to !== 'play') : r.ev, p); game.log.push(...add); V = await call({ op: 'view' }); if (was === 0 && V.turn > 0) opening(add.length); }
       game.log.push(lastLine(g.res, g.how_ended)); g.log = game.log; store.set('games', g.id, g);
     } finally { game = G; V = O; BOT = B; W.dir = null; }

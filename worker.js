@@ -11,6 +11,10 @@
     return r;
   };
   const now = () => performance.now();
+  /** Tries for every option of `live` in the guessed worlds k0 to k0+n, in pieces of about 8. Every try depends only on its own number, so it doesn't matter who plays it out, or when. */
+  const pieces = (live, k0, n) => { const W = Math.max(1, Math.floor(8 / live.length)), a = []; for (let k = k0; k < k0 + n; k += W) for (let o = 0; o < live.length; o += 8) a.push({ k, o, n: Math.min(W, k0 + n - k), live: live.slice(o, o + 8), s: null }); return a; };
+  /** How many worlds every option got, and the sums over those: up to the first piece that is missing. */
+  const gather = (a, L, k0) => { let m = 0; for (let i = 0; i < a.length; i++) { if (!a[i].s) break; if (i + 1 === a.length || a[i + 1].k !== a[i].k) m = a[i].k + a[i].n - k0; } const s = Array(L).fill(0); for (const p of a) if (p.k + p.n - k0 <= m) p.s.forEach((x, j) => { s[p.o + j] += x; }); return { n: m, s }; };
   // The bot's choice. From 1.2 on, close to the end it first searches the rest of its turn for a win (cfg.win). Then as always:
   // try the likeliest options in the same guessed worlds, drop the worse half, repeat.
   function decide({ base, cfg }) {
@@ -20,10 +24,13 @@
     if (w && w.p >= 0.85) return won();
     const h = call({ op: 'think', base, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0 }), beats = (v) => w && w.p > 0.05 && w.p > 0.5 * (1 + v);
     if (!h.prior || h.live.length < 2 || !cfg.sims) return beats(0) ? won() : { i: h.live[0], tries, est: h.v, ms: now() - t0 };
-    let live = h.live.map((i, j) => ({ i, lp: Math.log(h.prior[j]), s: 0, n: 0 })), k = 0, late = false;
+    let live = h.live.map((i, j) => ({ i, lp: Math.log(Math.max(h.prior[j], 1e-30)), s: 0, n: 0 })), k = 0, late = false;
     const rounds = Math.ceil(Math.log2(live.length));
     for (let r = 0; r < rounds && !late; r++) {
       let left = Math.max(2, Math.floor(cfg.sims / rounds / live.length));
+      if (cfg.crew) { // in the same pieces as with helpers (crew.js), so the sums come out the same to the last digit
+        const c = pieces(live.map((l) => l.i), k, left); for (const p of c) { p.s = call({ op: 'run', live: p.live, k: p.k, n: p.n }).s; if (now() - t0 > cfg.cap) break; }
+        const got = gather(c, live.length, k); live.forEach((l, j) => { l.s += got.s[j]; l.n += got.n; }); tries += got.n * live.length; k += left; if (got.n < left) late = true; left = 0; if (!live[0].n) break; }
       while (left > 0) {
         const n = Math.min(left, 16), v = call({ op: 'run', live: live.map((l) => l.i), k, n }).s;
         k += n; left -= n; tries += n * live.length;
@@ -36,7 +43,19 @@
       live = live.slice(0, r + 1 === rounds ? 1 : Math.ceil(live.length / 2));
     }
     const v = live[0].s / live[0].n; if (beats(v)) return won();
-    return { i: live[0].i, tries, est: Math.max(-1, Math.min(1, v)), ms: now() - t0 };
+    return { i: live[0].i, tries, est: Math.max(-1, Math.min(1, v)), ms: now() - t0, late };
+  }
+  // ---- helping another worker think (crew.js): this one keeps its own copy of the game and plays out the tries it is given ----
+  let mine = null, mineJob = 0;
+  function attempt(d) {
+    let h = null; if (d.job !== mineJob) { if (d.game) follow(d.game); h = call({ op: 'think', ...d.think }); mineJob = d.job; }
+    return d.live ? call({ op: 'run', live: d.live, k: d.k, n: d.n }).s : h;
+  }
+  /** Brings this copy to the same point as the page's game, playing on from where it was when it can. */
+  function follow(g) {
+    const same = mine && mine.h === g.h && mine.b === g.b && mine.seed === g.seed && mine.first === g.first && mine.ch.length <= g.ch.length && mine.ch.every((c, i) => c === g.ch[i]);
+    if (!same) { mine = null; call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); call({ op: 'first', v: g.first }); mine = { h: g.h, b: g.b, seed: g.seed, first: g.first, ch: [] }; }
+    for (let i = mine.ch.length; i < g.ch.length; i++) { call({ op: 'step', i: g.ch[i] }); mine.ch.push(g.ch[i]); }
   }
   // Choosing several cards at once. The rules take them one by one, so this tries the picks out, notes what could be chosen next,
   // and puts everything back by playing the game again from its start. The page sends the picks for real only when the person taps Done.
@@ -65,6 +84,7 @@
       case 'call': return call(d.m);
       case 'decide': return decide(d);
       case 'peek': return peek(d);
+      case 'try': return attempt(d);
       case 'replay': { d.list.forEach((i, n) => { try { call({ op: 'step', i }); } catch (e) { throw new Error('replay stopped at ' + n + ': ' + e.message); } }); return call({ op: 'view' }); }
     }
     throw new Error('unknown message');

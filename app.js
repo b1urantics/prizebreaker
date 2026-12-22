@@ -10,7 +10,7 @@ const speed = () => window.pbSpeed ?? (prefs.fast ? 0.35 : 1);
 const W = { w: null, n: 0, open: new Map(), dir: null, spec: undefined, page: false };
 async function startWorker() {
   if (W.w) W.w.terminate?.();
-  const src = await (await fetch('worker.js')).text();
+  Crew.end(); const src = W.src = await (await fetch('worker.js')).text();
   try {
     const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     await new Promise((ok, no) => { const t = setTimeout(ok, 400); w.onerror = (e) => { clearTimeout(t); no(e); }; });
@@ -46,9 +46,9 @@ async function loadBot(v, deck, progress) {
   if (W.dir !== v.dir) {
     if (!W.w || W.dir) await startWorker();
     readCards(new TextDecoder().decode(f['cards.json'])); await ask({ op: 'boot', wasm: f['engine.wasm'].slice(0), cards: f['cards.json'].slice(0) }); await ask({ op: 'net', which: 0, buf: f[(v.players.base || 'base') + '.bin'].slice(0) });
-    W.dir = v.dir; W.spec = undefined; ver = v;
+    W.dir = v.dir; W.spec = undefined; ver = v; if (v.think.crew) await Crew.hire(W.src, f['engine.wasm'], f['cards.json'], f[(v.players.base || 'base') + '.bin']);
   }
-  if (W.spec !== spec) { await ask({ op: 'net', which: 1, buf: spec ? f[spec + '.bin'].slice(0) : null }); W.spec = spec; }
+  if (W.spec !== spec) { await Promise.all([ask({ op: 'net', which: 1, buf: spec ? f[spec + '.bin'].slice(0) : null }), Crew.net(spec ? f[spec + '.bin'] : null)]); W.spec = spec; }
 }
 function readCards(t) { const j = JSON.parse(t); decks = j.decks; cards = Object.keys(j.cards).sort().map((id) => ({ id, ...j.cards[id] })); cards.forEach((c, i) => { c.i = i; }); window.Pics?.use(cards); }
 
@@ -191,7 +191,7 @@ function promptText() {
   const a = V.ask, src = a.src >= 0 ? nm(a.src) : a.l, f = ASK[a.l] && ASK[a.l](a.np, a); let [t, s] = f || [null, null];
   if (!s) { const k = a.opts.find((o) => o.k !== 'done'), z = k?.z, done = a.opts.some((o) => o.k === 'done');
     s = k?.k === 'mine' ? 'Choose one of your Pokémon.' : k?.k === 'opp' ? 'Choose one of the bot’s Pokémon.' : z === 'deck' ? 'Choose a card from your deck.' : z === 'discard' ? 'Choose a card from the discard pile.' : z === 'hand' ? 'Choose a card from your hand.' : z === 'play' ? (k.q ? 'Choose a card on the bot’s side.' : 'Choose a card attached to your Pokémon.') : 'Choose one.'; if (done) s = s.replace(/\.$/, a.np ? ' or finish.' : ' or take none.'); }
-  return [t || (a.l === src || /[a-z]:/.test(a.l) || a.src < 0 ? a.l : `${a.l}`), s];
+  return [t || a.l.split(': ')[0], s];
 }
 function resume() { if (busy || !V || V.over !== null || !myTurn() || V.ask.l === 'main' || aim || plan || !$('#sheet').hidden) return; prompt(); }
 function prompt() {
@@ -205,7 +205,7 @@ function prompt() {
     const n = NUM[a.l]; let ql = n ? n[0] : 'Choose a number.', word = n ? n[1] : (x) => String(x); if (a.l === 'Torment') { const at = cards[V.bot.active.c].attacks; ql = 'Which attack can’t it use next turn?'; word = (x) => at[x].name; }
     return sheet({ title, sub: ql, close: false, body: [el('<div class="acts"></div>')].map((d) => { real.sort((x, y) => (n && n[1](1) !== undefined && real.length === 2 && x.n < 2 && y.n < 2 ? y.n - x.n : x.n - y.n)).forEach((x) => d.append(btn(word(x.n), () => { shut(1); act(x.i); }, 'wide'))); return d; }), foot: [src].filter(Boolean) }); }
   if (k === 'atk') return sheet({ title, sub, close: false, body: [el('<div class="acts"></div>')].map((d) => { real.forEach((x) => { const t = cards[x.c].attacks[x.a], b = el(`<button class="act"><span class="c">${(t.cost || []).map(pip).join('')}</span><b>${esc(t.name)}</b><span class="d">${esc(t.damage || '')}</span><small>${esc(nm(x.c))}. ${esc(t.text || '')}</small></button>`); b.onclick = () => { shut(1); act(x.i); }; d.append(b); }); return d; }), foot: [src].filter(Boolean) });
-  if (V.turn === 0) { aim = null; midButton(`${esc(sub)}<small>${a.l === 'setup active' ? 'Tap a card or drag it up' : 'Tap or drag up as many as you like'}</small>`, done ? btn('Done', () => act(done.i), 'go') : null); live.hand.forEach((h) => { if (real.some((x) => x.c === h._x.c)) cls(h, h._c + ' hot'); }); return; }
+  if (V.turn === 0) { aim = null; midButton(`${a.extra ? `Bench any of your ${plural(a.extra, 'extra card')}?` : esc(sub)}<small>${a.l === 'setup active' ? 'Tap a card or drag it up' : 'Tap or drag up as many as you like'}</small>`, done ? btn('Done', () => act(done.i), 'go') : null); live.hand.forEach((h) => { if (real.some((x) => x.c === h._x.c)) cls(h, h._c + ' hot'); }); return; }
   return pickCards(a, title, sub, src);
 }
 
@@ -291,12 +291,14 @@ function lines(ev, acts) {
     if (e.t === 'front') say(`${nm(e.c)} is ${e.q ? 'the bot’s' : 'your'} Active Pokémon now.`);
     if (e.t === 'cond') say(e.is.length ? `${e.q ? 'The bot’s' : 'Your'} Active Pokémon is ${e.is.join(' and ')}.` : `${e.q ? 'The bot’s' : 'Your'} Active Pokémon has no Special Conditions now.`);
     if (e.t === 'stadium') say(e.c >= 0 ? `Stadium in play: ${nm(e.c)}.` : 'The Stadium left play.');
+    if (e.t === 'extra') say(`${who(e.q)} drew ${e.c.length ? listed(e.c.map(nm)) : plural(e.n, 'extra card')} for the other side’s new hand${e.n > 1 ? 's' : ''}.`);
     if (e.t === 'saw' && e.none) say(e.look ? `${who(0)} looked at ${plural(e.c.length, 'card')} and took nothing.` : `${who(0)} looked through your deck and took nothing.`);
     if (e.t === 'deckout') say(`${p} can’t draw a card at the start of the turn.`);
   }
   if (turn) { out.push([2, `Turn ${turn.n}: ${turn.p ? BOT : 'you'}`]); if (drawn !== null) out.push([turn.p, turn.p ? `${BOT} drew a card.` : `You drew ${nm(drawn)}.`]); }
   return out;
 }
+const extras = async (ev) => { const x = ev.find((e) => e.t === 'extra' && e.q === 0); if (x) await stage(`${bigCard(x.c[0])}<span class="cap">You drew ${esc(listed(x.c.map(nm)))} extra.</span>`, 1200); };
 async function show(ev, p) {
   if (V.turn === 0) ev = ev.filter((e) => e.t !== 'mv' || e.to !== 'play');
   const add = lines(ev, p); game.log.push(...add); keep(); const sp = speed(), coin = ev.find((e) => e.t === 'coin'), d = ev.find((e) => e.t === 'do')?.o, before = V;
@@ -305,6 +307,7 @@ async function show(ev, p) {
     else if (d.k === 'attack') await stage(`<span class="cap">${esc(add[0]?.[1] || '')}</span>`, 700);
     else if (d.k === 'retreat') await stage(`<span class="cap">${esc(BOT)} retreats.</span>`, 450);
   } else if (p) { const m = ev.find((e) => e.t === 'aim' && e.q !== undefined); if (m && before.turn > 0) await stage(`<span class="cap">${esc(nm(m.c))}<br><small>${esc(m.l)}</small></span>`, 380); const got = ev.filter((e) => e.t === 'mv' && e.f === 'deck' && e.to === 'hand' && e.q === 1).flatMap((e) => e.c.filter((c) => c >= 0)); if (got.length) await stage(`${bigCard(got[0])}<span class="cap">${esc(BOT)} took ${esc(listed(got.map(nm)))}.</span>`, 750); }
+  await extras(ev);
   if (coin) await stage(`<span class="coins">${coin.f.map((x) => `<span class="coin ${x ? '' : 't'}">${x ? 'Heads' : 'Tails'}</span>`).join('')}</span>`, 900);
   if (d?.k === 'attack' || ev.some((e) => e.t === 'atk')) await lunge(p);
   fallen(ev); V = await call({ op: 'view' }); if (before.turn === 0 && V.turn > 0) { opening(add.length); keep(); } draw();
@@ -332,7 +335,7 @@ async function loop() {
     V = await call({ op: 'view' }); if (game !== g) return;
     if (V.over !== null) { busy = false; draw(); return finish(); }
     if (V.who === 0) { busy = false; draw(); if (V.ask.l !== 'main') prompt(); return; }
-    draw(); sample(); const d = await ask({ op: 'decide', base: baseFor(g), cfg: ver.think }); if (game !== g) return; if (d.tries) { think.n++; think.ms += d.ms; }
+    draw(); sample(); const d = await Crew.decide({ base: baseFor(g), cfg: ver.think, game: moves() }); if (game !== g) return; if (d.tries) { think.n++; think.ms += d.ms; }
     const at = g.ch.length, r = await call({ op: 'step', i: d.i }); g.ch.push(d.i); if (d.est !== undefined) g.est.push([at, V.turn, Math.round((d.est + 1) * 500) / 10]); keep(); await show(r.ev, 1); if (game !== g) return;
   }
 }
@@ -344,9 +347,10 @@ function crash(e) {
 const newSeed = () => { const a = new BigUint64Array(1); crypto.getRandomValues(a); return String(a[0]); };
 async function withLoad(title, f) { const p = el('<progress max="1" value="0"></progress>'); sheet({ title, sub: 'Game files are saved on this device. Card images load separately in the background.', body: [p], close: false }); try { await f((x) => { p.value = x; }); shut(1); return true; } catch (e) { sheet({ title: 'That didn’t load', sub: String(e.message || e), body: '<p>Check the connection and try again.</p>', foot: [btn('Close', () => shut())] }); return false; } }
 /** The first lines of a game's log: decks, who goes first, mulligans. */
-function dealt(h, b, v, d, how, f) {
+function dealt(h, b, v, d, how, f, r) { // from 1.4 on the hands are drawn after the coin choice, and only the difference in restarts gives extra cards, after setup
   game.log.push([2, `${deckName(h)} (you) against ${deckName(b)} (${BOT} ${v})`], [2, how === 'flip' ? `${d.coin ? BOT : 'You'} won the coin flip. ${f ? BOT + ' goes' : 'You go'} first.` : `${f ? BOT + ' goes' : 'You go'} first.`]);
-  d.mull.forEach((m, p) => m.forEach((hand) => game.log.push([p, `${who(p)} had no Basic Pokémon and shuffled back: ${listed(hand.map(nm))}. ${p ? 'You drew' : BOT + ' drew'} 1 extra card.`])));
+  (r.mull || d.mull).forEach((m, p) => m.forEach((hand) => game.log.push([p, `${who(p)} had no Basic Pokémon and shuffled back: ${listed(hand.map(nm))}.${r.mull ? '' : ` ${p ? 'You drew' : BOT + ' drew'} 1 extra card.`}`])));
+  game.log.push(...lines(r.ev || [], 2));
 }
 const lastLine = (res, how) => [2, `${res === 'W' ? 'You won' : res === 'L' ? BOT + ' won' : 'Draw'}: ${HOW[how].toLowerCase()}.`];
 async function newGame(h, b, first) {
@@ -359,10 +363,11 @@ async function newGame(h, b, first) {
     if (d.coin) { f = d.pick; await stage(`<span class="cap">${esc(BOT)} chose to go ${f ? 'first' : 'second'}.</span>`, 1200); }
     else f = await new Promise((ok) => sheet({ title: 'You won the coin flip', sub: 'You choose before you see your hand.', body: '<p>Going first: no Supporter and no attack on your first turn.</p>', close: false, foot: [btn('Go second', () => { shut(1); ok(1); }), btn('Go first', () => { shut(1); ok(0); }, 'go')] }));
   }
-  await call({ op: 'first', v: f }); window.Pics.warm(h, b); game = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), app: APPV, bot: BOT, v: v.v, dir: v.dir, h, b, seed, first: f, how: first, ch: [], est: [], log: [], think: v.think };
-  dealt(h, b, v.v, d, first, f);
-  const mine = d.mull[1].length, theirs = d.mull[0].length; if (mine || theirs) await stage(`<span class="cap">${mine ? `${esc(BOT)} had no Basic Pokémon${mine > 1 ? ` ${mine} times` : ''}, so you drew ${mine} extra.` : ''}${mine && theirs ? '<br>' : ''}${theirs ? `You had no Basic Pokémon${theirs > 1 ? ` ${theirs} times` : ''}, so ${esc(BOT)} drew ${theirs} extra.` : ''}</span>`, 1800);
-  V = await call({ op: 'view' }); if (V.turn > 0) opening();
+  const r = await call({ op: 'first', v: f }); window.Pics.warm(h, b); game = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), app: APPV, bot: BOT, v: v.v, dir: v.dir, h, b, seed, first: f, how: first, ch: [], est: [], log: [], think: v.think };
+  dealt(h, b, v.v, d, first, f, r); const [theirs, mine] = (r.mull || d.mull).map((m) => m.length), times = (n) => (n > 1 ? ` ${n} times` : '');
+  if (r.mull) { const x = mine - theirs; if (mine || theirs) await stage(`<span class="cap">${[mine && `${esc(BOT)} had no Basic Pokémon${times(mine)} and drew a new hand.`, theirs && `You had no Basic Pokémon${times(theirs)} and drew a new hand.`, x && `${x > 0 ? 'You draw' : esc(BOT) + ' draws'} ${Math.abs(x)} extra after setup.`].filter(Boolean).join('<br>')}</span>`, 2200); }
+  else if (mine || theirs) await stage(`<span class="cap">${mine ? `${esc(BOT)} had no Basic Pokémon${mine > 1 ? ` ${mine} times` : ''}, so you drew ${mine} extra.` : ''}${mine && theirs ? '<br>' : ''}${theirs ? `You had no Basic Pokémon${theirs > 1 ? ` ${theirs} times` : ''}, so ${esc(BOT)} drew ${theirs} extra.` : ''}</span>`, 1800);
+  await extras(r.ev || []); V = await call({ op: 'view' }); if (V.turn > 0) opening();
   keep(); try { await loop(); } catch (e) { crash(e); } busy = false;
 }
 async function resumeGame(g) {

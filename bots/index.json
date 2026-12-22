@@ -1,6 +1,6 @@
 {
  "name": "Prizebreaker",
- "latest": "1.3",
+ "latest": "1.4",
  "versions": [
   {
    "v": "1.0",
@@ -209,6 +209,71 @@
     "spd": 0.01,
     "win": 3,
     "ws": 200
+   }
+  },
+  {
+   "v": "1.4",
+   "dir": "bots/v1.4",
+   "date": "2026-12-22",
+   "changed": "Most decks got about 20 minutes more practice each. 13 card and rule mistakes are fixed, and first or second is now chosen before any hand is drawn. It thinks as much as 1.3 but answers sooner, by using more of your device at once.",
+   "measured": [
+    "Won 55.2% of 2,048 games against 1.3, on the same deals and in every matchup. The true figure is probably between 53.5% and 56.9%.",
+    "A typical turn took about 0.2 seconds in our test, the longest 1.1. A phone may be slower.",
+    "Not tested against a strong person."
+   ],
+   "players": {
+    "alakazam": "bots/v1.2/alakazam_g",
+    "alakazam_dusknoir": "alakazam_dusknoir",
+    "alakazam_g": "alakazam_g",
+    "base": "bots/v1.0/base",
+    "basic_box": "basic_box",
+    "beedrill": "bots/v1.3/beedrill",
+    "crustle": "crustle",
+    "dhelmise": "dhelmise",
+    "dragapult": "bots/v1.3/dragapult",
+    "dragapult_blaziken": "dragapult_blaziken",
+    "dragapult_dusknoir": "dragapult_dusknoir",
+    "dragapult_g": "bots/v1.2/dragapult_g",
+    "dudunsparce": "dudunsparce",
+    "excadrill": "bots/v1.3/excadrill",
+    "festival": "bots/v1.2/festival",
+    "festival_a": "festival_a",
+    "festival_b": "bots/v1.2/festival",
+    "garchomp": "garchomp",
+    "greninja": "bots/v1.2/greninja",
+    "greninja_ex": "greninja_ex",
+    "honchkrow": "honchkrow",
+    "hydrapple": "hydrapple",
+    "lopunny": "lopunny",
+    "lucario": "lucario",
+    "lucario_dudunsparce": "lucario_dudunsparce",
+    "rayquaza": "rayquaza",
+    "rocket_mewtwo": "rocket_mewtwo",
+    "sharpedo": "sharpedo",
+    "slowking": "slowking",
+    "talonflame": "talonflame",
+    "typhlosion": "typhlosion",
+    "venusaur": "bots/v1.3/venusaur",
+    "zoroark": "zoroark"
+   },
+   "bytes": {
+    "engine.wasm": 881994,
+    "cards.json": 139105,
+    "net": 4240322
+   },
+   "think": {
+    "sims": 256,
+    "top": 30,
+    "turns": 2,
+    "tau": 0.01,
+    "minp": 0,
+    "cap": 4000,
+    "flat": 1,
+    "pz": 0.02,
+    "spd": 0.01,
+    "win": 3,
+    "ws": 200,
+    "crew": 1
    }
   }
  ]
