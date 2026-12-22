@@ -1,6 +1,6 @@
 {
  "name": "Prizebreaker",
- "latest": "1.4",
+ "latest": "1.5",
  "versions": [
   {
    "v": "1.0",
@@ -274,6 +274,74 @@
     "win": 3,
     "ws": 200,
     "crew": 1
+   }
+  },
+  {
+   "v": "1.5",
+   "dir": "bots/v1.5",
+   "date": "2026-12-22",
+   "changed": "It now expects you to play your deck well: it guesses your deck from the cards it has seen, and plays out its ideas against a trained player for that deck. 20 decks have better players, and it knows a new one, Mega Lopunny ex with Dudunsparce.",
+   "measured": [
+    "Won 55.3% of 726 games against 1.4, on the same deals and in every matchup. The true figure is probably between 52.5% and 58.1%, maybe a little lower because the match stopped once the lead was clear.",
+    "The first time it guesses a deck it fetches that player, about 4 MB. With no connection it plays on without it.",
+    "Not tested against a strong person."
+   ],
+   "players": {
+    "alakazam": "bots/v1.2/alakazam_g",
+    "alakazam_dusknoir": "alakazam_dusknoir",
+    "alakazam_g": "alakazam_g",
+    "base": "bots/v1.0/base",
+    "basic_box": "bots/v1.4/basic_box",
+    "beedrill": "bots/v1.3/beedrill",
+    "crustle": "crustle",
+    "dhelmise": "dhelmise",
+    "dragapult": "bots/v1.3/dragapult",
+    "dragapult_blaziken": "dragapult_blaziken",
+    "dragapult_dusknoir": "dragapult_dusknoir",
+    "dragapult_g": "bots/v1.2/dragapult_g",
+    "dudunsparce": "dudunsparce",
+    "excadrill": "excadrill",
+    "festival": "bots/v1.2/festival",
+    "festival_a": "festival_a",
+    "festival_b": "bots/v1.2/festival",
+    "garchomp": "garchomp",
+    "greninja": "bots/v1.2/greninja",
+    "greninja_ex": "bots/v1.4/greninja_ex",
+    "honchkrow": "honchkrow",
+    "hydrapple": "bots/v1.4/hydrapple",
+    "lopunny": "lopunny",
+    "lopunny_dudunsparce": "lopunny_dudunsparce",
+    "lucario": "lucario",
+    "lucario_dudunsparce": "lucario_dudunsparce",
+    "rayquaza": "rayquaza",
+    "rocket_mewtwo": "rocket_mewtwo",
+    "sharpedo": "sharpedo",
+    "slowking": "slowking",
+    "talonflame": "talonflame",
+    "typhlosion": "typhlosion",
+    "venusaur": "bots/v1.3/venusaur",
+    "zoroark": "bots/v1.4/zoroark"
+   },
+   "bytes": {
+    "engine.wasm": 893304,
+    "cards.json": 142150,
+    "net": 4240322
+   },
+   "think": {
+    "sims": 256,
+    "top": 30,
+    "turns": 2,
+    "tau": 0.01,
+    "minp": 0,
+    "cap": 4000,
+    "flat": 1,
+    "pz": 0.02,
+    "spd": 0.01,
+    "win": 3,
+    "ws": 200,
+    "crew": 1,
+    "own": 1,
+    "bk": 3
    }
   }
  ]

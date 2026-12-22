@@ -19,10 +19,10 @@
   // try the likeliest options in the same guessed worlds, drop the worse half, repeat.
   function decide({ base, cfg }) {
     const t0 = now(); let w = null, tries = 0;
-    if (cfg.win) { w = call({ op: 'win', base, win: cfg.win, ws: 20 }); if (w.i >= 0) for (tries = 20; tries < cfg.ws && now() - t0 < cfg.cap * 0.6; tries += 20) w = call({ op: 'win', base, win: cfg.win, ws: 20, more: 1 }); base = w.base; }
+    if (cfg.win) { w = call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20 }); if (w.i >= 0) for (tries = 20; tries < cfg.ws && now() - t0 < cfg.cap * 0.6; tries += 20) w = call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20, more: 1 }); base = w.base; }
     const won = () => ({ i: w.i, tries, est: 2 * w.p - 1, ms: now() - t0, win: 1 });
     if (w && w.p >= 0.85) return won();
-    const h = call({ op: 'think', base, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0 }), beats = (v) => w && w.p > 0.05 && w.p > 0.5 * (1 + v);
+    const h = call({ op: 'think', base, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0, own: cfg.own || 0, bk: cfg.bk || 0 }), beats = (v) => w && w.p > 0.05 && w.p > 0.5 * (1 + v);
     if (!h.prior || h.live.length < 2 || !cfg.sims) return beats(0) ? won() : { i: h.live[0], tries, est: h.v, ms: now() - t0 };
     let live = h.live.map((i, j) => ({ i, lp: Math.log(Math.max(h.prior[j], 1e-30)), s: 0, n: 0 })), k = 0, late = false;
     const rounds = Math.ceil(Math.log2(live.length));
@@ -81,6 +81,7 @@
         const c = new Uint8Array(d.cards); x.init(put(c), c.length); return true;
       }
       case 'net': { if (!d.buf) { x.net(d.which, x.take(0), 0); return true; } const b = new Uint8Array(d.buf); x.net(d.which, put(b), b.length); return true; }
+      case 'theirs': { const n = te.encode(d.deck), k = put(n), b = new Uint8Array(d.buf); x.theirs(k, n.length, put(b), b.length); return true; }
       case 'call': return call(d.m);
       case 'decide': return decide(d);
       case 'peek': return peek(d);

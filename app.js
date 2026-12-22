@@ -32,6 +32,7 @@ async function fileBytes(dir, name, size, onBytes) {
   const r = await fetch(key); if (!r.ok) throw new Error(`Couldn't load ${name} (${r.status}).`);
   const rd = r.body.getReader(), parts = []; let n = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes?.(value.length); }
+  if (name.endsWith('.bin') && n !== size) throw new Error(`${name} came through short.`); // never keep half a player
   const b = new Uint8Array(n); let o = 0; for (const p of parts) { b.set(p, o); o += p.length; }
   store.set('files', key, b.buffer); return b.buffer;
 }
@@ -46,9 +47,20 @@ async function loadBot(v, deck, progress) {
   if (W.dir !== v.dir) {
     if (!W.w || W.dir) await startWorker();
     readCards(new TextDecoder().decode(f['cards.json'])); await ask({ op: 'boot', wasm: f['engine.wasm'].slice(0), cards: f['cards.json'].slice(0) }); await ask({ op: 'net', which: 0, buf: f[(v.players.base || 'base') + '.bin'].slice(0) });
-    W.dir = v.dir; W.spec = undefined; ver = v; if (v.think.crew) await Crew.hire(W.src, f['engine.wasm'], f['cards.json'], f[(v.players.base || 'base') + '.bin']);
+    W.dir = v.dir; W.spec = undefined; ver = v; Theirs.deck = Theirs.busy = Theirs.got = null; if (v.think.crew) await Crew.hire(W.src, f['engine.wasm'], f['cards.json'], f[(v.players.base || 'base') + '.bin']);
   }
+  if (v.think.crew && await Crew.again()) { W.spec = undefined; Theirs.deck = null; }
   if (W.spec !== spec) { await Promise.all([ask({ op: 'net', which: 1, buf: spec ? f[spec + '.bin'].slice(0) : null }), Crew.net(spec ? f[spec + '.bin'] : null)]); W.spec = spec; }
+}
+// From 1.5 on the bot expects the other side to play its deck well, so its tries use the player trained for the deck it seems to face. It goes by the cards it has
+// seen, never by the deck you picked. That player is fetched once the guess is likely; until then, or with no connection, the general player stands in.
+const Theirs = { deck: null, busy: null, got: null, no: new Map() };
+async function theirs() {
+  if (!ver.think.own) return; const { deck } = await call({ op: 'lean' }), v = ver, file = deck && v.players[deck]; if (!file || Theirs.deck === deck || Date.now() < (Theirs.no.get(file) || 0)) return;
+  const first = Theirs.busy !== file; if (first) { Theirs.busy = file; Theirs.got = null; fileBytes(v.dir, file + '.bin', v.bytes.net).then((b) => { if (Theirs.busy === file) Theirs.got = b; }).catch(() => { Theirs.no.set(file, Date.now() + 20000); if (Theirs.busy === file) Theirs.busy = null; }); }
+  for (let i = 0; first && i < 30 && Theirs.busy === file && !Theirs.got; i++) await wait(20); // waits 0.6 seconds at most, once; a slow download finishes while the game goes on
+  const b = Theirs.busy === file && Theirs.got; if (!b || ver !== v) return; Theirs.busy = Theirs.got = null;
+  await Promise.all([ask({ op: 'theirs', deck, buf: b.slice(0) }), Crew.theirs(deck, b)]); Theirs.deck = deck;
 }
 function readCards(t) { const j = JSON.parse(t); decks = j.decks; cards = Object.keys(j.cards).sort().map((id) => ({ id, ...j.cards[id] })); cards.forEach((c, i) => { c.i = i; }); window.Pics?.use(cards); }
 
@@ -335,7 +347,7 @@ async function loop() {
     V = await call({ op: 'view' }); if (game !== g) return;
     if (V.over !== null) { busy = false; draw(); return finish(); }
     if (V.who === 0) { busy = false; draw(); if (V.ask.l !== 'main') prompt(); return; }
-    draw(); sample(); const d = await Crew.decide({ base: baseFor(g), cfg: ver.think, game: moves() }); if (game !== g) return; if (d.tries) { think.n++; think.ms += d.ms; }
+    draw(); sample(); await theirs(); const d = await Crew.decide({ base: baseFor(g), cfg: ver.think, game: moves() }); if (game !== g) return; if (d.tries) { think.n++; think.ms += d.ms; }
     const at = g.ch.length, r = await call({ op: 'step', i: d.i }); g.ch.push(d.i); if (d.est !== undefined) g.est.push([at, V.turn, Math.round((d.est + 1) * 500) / 10]); keep(); await show(r.ev, 1); if (game !== g) return;
   }
 }

@@ -7,7 +7,7 @@ const DECKS = {
   dragapult_g: ['Dragapult ex (list 2)', 'With Dudunsparce ex'], dragapult_blaziken: ['Dragapult Blaziken', 'With Blaziken ex'], dragapult_dusknoir: ['Dragapult Dusknoir', 'With Dusknoir'], dudunsparce: ['Dragapult Dudunsparce', '43rd in Las Vegas, December 2026'],
   excadrill: ['Mega Excadrill ex', '5th in Las Vegas, December 2026'], festival: ['Festival Lead', 'Las Vegas, December 2026'], festival_a: ['Festival Lead (list 2)', 'With Rabsca'], festival_b: ['Festival Lead (list 3)', 'With Rabsca'],
   garchomp: ['Cynthia’s Garchomp ex', 'With Roserade and Spiritomb'], greninja: ['Mega Greninja ex', 'With Mega Starmie ex'], honchkrow: ['Team Rocket’s Honchkrow', 'With Porygon2 and Articuno'], hydrapple: ['Hydrapple ex', '16th in Las Vegas, December 2026'],
-  lopunny: ['Mega Lopunny ex', 'With Dusknoir'], lucario: ['Mega Lucario ex', 'With Hariyama and Solrock'], rayquaza: ['Mega Rayquaza ex', 'With Mega Kangaskhan ex'], sharpedo: ['Mega Sharpedo ex', 'With Toxtricity and Pecharunt ex'],
+  lopunny: ['Mega Lopunny ex', 'With Dusknoir'], lopunny_dudunsparce: ['Mega Lopunny ex (list 2)', 'With Dudunsparce, no Dusknoir', '1.5'], lucario: ['Mega Lucario ex', 'With Hariyama and Solrock'], rayquaza: ['Mega Rayquaza ex', 'With Mega Kangaskhan ex'], sharpedo: ['Mega Sharpedo ex', 'With Toxtricity and Pecharunt ex'],
   slowking: ['Slowking', '6th in Las Vegas, December 2026'], talonflame: ['Talonflame ex', 'With Dusknoir and Mega Kangaskhan ex'], typhlosion: ['Ethan’s Typhlosion', 'With Victini'], venusaur: ['Mega Venusaur ex', 'With Teal Mask Ogerpon ex'], zoroark: ['N’s Zoroark ex', 'With N’s Zekrom'],
 };
 const deckName = (k) => (DECKS[k] ? DECKS[k][0] : String(k).replace(/_/g, ' '));
