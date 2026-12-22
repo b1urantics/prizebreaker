@@ -206,14 +206,57 @@ function prompt() {
     return sheet({ title, sub: ql, close: false, body: [el('<div class="acts"></div>')].map((d) => { real.sort((x, y) => (n && n[1](1) !== undefined && real.length === 2 && x.n < 2 && y.n < 2 ? y.n - x.n : x.n - y.n)).forEach((x) => d.append(btn(word(x.n), () => { shut(1); act(x.i); }, 'wide'))); return d; }), foot: [src].filter(Boolean) }); }
   if (k === 'atk') return sheet({ title, sub, close: false, body: [el('<div class="acts"></div>')].map((d) => { real.forEach((x) => { const t = cards[x.c].attacks[x.a], b = el(`<button class="act"><span class="c">${(t.cost || []).map(pip).join('')}</span><b>${esc(t.name)}</b><span class="d">${esc(t.damage || '')}</span><small>${esc(nm(x.c))}. ${esc(t.text || '')}</small></button>`); b.onclick = () => { shut(1); act(x.i); }; d.append(b); }); return d; }), foot: [src].filter(Boolean) });
   if (V.turn === 0) { aim = null; midButton(`${esc(sub)}<small>${a.l === 'setup active' ? 'Tap a card or drag it up' : 'Tap or drag up as many as you like'}</small>`, done ? btn('Done', () => act(done.i), 'go') : null); live.hand.forEach((h) => { if (real.some((x) => x.c === h._x.c)) cls(h, h._c + ' hot'); }); return; }
-  // cards: pick one, then confirm
-  const where = (x) => (x.z === 'play' ? `On ${nm(slotOf(x.q, x.s).c)}${x.s === 0 ? ' (Active)' : ''}` : x.z === 'stadium' ? 'Stadium' : ''), pool = a.search || a.look || (real[0]?.z === 'hand' && !real[0].q ? V.hand.map((h) => h.c) : real[0]?.z === 'discard' ? (real[0].q ? V.bot : V.me).discard : a.theirhand || []);
-  let sel = null; const ok = btn('Choose', () => { const i = sel; shut(1); act(i); }, 'go'); ok.disabled = true; const g = el('<div class="grid"></div>');
-  real.forEach((x) => { const left = pool.filter((c) => c === x.c).length - (a.picked || []).filter((p) => p && p.k === 'card' && p.c === x.c).length, t = tile(x.c, x.z === 'play' ? 1 : left, where(x)); t.onclick = () => { if (t.dataset.held) return; g.querySelectorAll('.sel').forEach((y) => y.classList.remove('sel')); t.classList.add('sel'); sel = x.i; ok.disabled = false; ok.textContent = `Choose ${nm(x.c)}`; }; hold(t, () => readCard(x.c, [btn('Back', () => shut())])); g.append(t); });
-  const body = [], got = (a.picked || []).filter((p) => p && p.k === 'card'); if (got.length) body.push(el(`<p class="note">Chosen so far: ${esc(listed(got.map((p) => nm(p.c))))}</p>`)); body.push(g);
-  const rest = (a.search || a.look || a.theirhand || []).filter((c) => !real.some((x) => x.c === c)); if (rest.length) { body.push(el(`<p class="note">${a.look ? 'The other cards you looked at' : a.theirhand ? 'The rest of the bot’s hand' : 'The rest of your deck'}</p>`), gridOf(group(rest), (c) => readCard(c, [btn('Back', () => shut())]))); body.at(-1).classList.add('fade'); }
-  if (a.prized) body.push(el(`<p class="note">Not in your deck, so in your Prizes: ${esc(listed(a.prized.map(nm)))}</p>`));
-  sheet({ title, sub: sub + (real.length ? '' : ' Nothing fits.'), close: false, body, foot: [finish, src, real.length ? ok : null].filter(Boolean) });
+  return pickCards(a, title, sub, src);
+}
+
+// ------------------------------------------------------------------------------------------ choosing cards: tap all of them, then Done once
+let pk = null; // the open choice: what may be taken and what is chosen so far
+const cardKey = (o) => (o.k === 'done' ? 'done' : [o.c, o.z, o.q ?? '', o.s ?? ''].join(':'));
+const moves = () => ({ h: game.h, b: game.b, seed: game.seed, first: game.first, ch: game.ch });
+async function pickCards(a, title, sub, src) {
+  const at = game.id + ':' + game.ch.length, pair = PAIR[a.l];
+  if (pk?.at !== at) {
+    let r; try { r = await ask({ op: 'peek', g: moves(), wants: [], full: 1, pair: !!pair }); } catch (e) { return crash(e); }
+    if (!game || game.id + ':' + game.ch.length !== at || V.ask?.l !== a.l || !$('#sheet').hidden) return; pk = { at, ...r, sel: [], swap: false, extra: [], n: 0 }; if (TOTAL[a.l] > a.np && !pk.roles) pk.max = TOTAL[a.l] - a.np;
+  }
+  const p = pk, many = !p.roles && p.max > 1, sels = p.sel; // sel: tile ids in the order they were tapped, or one per kind
+  const where = (x) => (x.z === 'play' ? `On ${x.q ? 'the bot’s ' : ''}${nm(slotOf(x.q, x.s).c)}${x.s === 0 ? ' (Active)' : ''}` : x.z === 'stadium' ? 'Stadium' : '');
+  const pool = a.search || a.look || a.theirhand || null, had = (a.picked || []).filter((x) => x && x.k === 'card');
+  const stock = (x) => { if (x.z === 'stadium') return 1; if (x.z === 'play') { const m = slotOf(x.q, x.s); return Math.max(1, [...m.energy, ...m.tools].filter((c) => c === x.c).length); } const l = pool || (x.z === 'hand' && !x.q ? V.hand.map((h) => h.c) : x.z === 'discard' ? (x.q ? V.bot : V.me).discard : []); return Math.max(1, l.filter((c) => c === x.c).length - had.filter((y) => y.c === x.c).length); };
+  const all = [], body = [], note = (t) => el(`<p class="note">${esc(t)}</p>`); if (had.length) body.push(note(`Chosen so far: ${listed(had.map((x) => nm(x.c)))}`));
+  const ok = btn('Done', () => { if (ok.disabled) return; const key = (id) => all.find((t) => t.id === id).key, w = p.roles ? p.roles.map((r, i) => [sels[i] ? key(sels[i]) : 'done', r.np]) : sels.map((id, i) => [key(id), a.np + i]), end = !p.roles && (many || !sels.length) && p.next && p.next.opts.some((o) => o.k === 'done'); if (end) w.push(['done', a.np + w.length]); else if (pair && w.length === 2) w.push([p.swap ? 1 : 0, 2]); shut(1); pk = null; take(w); }, 'go');
+  const swap = pair ? btn('Swap', () => { p.swap = !p.swap; mark(); }) : null, g0 = el('<div class="grid"></div>');
+  const put = (g, x, role) => { const n = stock(x), key = cardKey(x); const single = !many || a.l === 'Crispin'; for (let j = 0; j < (single ? 1 : Math.min(n, p.max)); j++) { const t = { id: `${role ?? ''}/${key}#${j}`, key, c: x.c, role, b: tile(x.c, single ? n : 1, where(x)) }; if (all.some((y) => y.id === t.id)) continue; all.push(t); t.b.onclick = () => { if (!t.b.dataset.held) tap(t); }; hold(t.b, () => readCard(x.c, [btn('Back', () => shut())])); g.append(t.b); } };
+  const count = () => sels.filter(Boolean).length;
+  /** Which tiles are chosen, which can still be, and what Done would do. */
+  function mark() {
+    const free = p.roles || !many ? null : new Set(p.next ? p.next.opts.filter((o) => o.k !== 'done').map(cardKey) : []), n = count();
+    for (const t of all) { const i = sels.indexOf(t.id), on = i >= 0; t.b.className = `tile${window.Pics?.url(t.c) ? ' pic' : ''}${on ? ' sel' : !free || free.has(t.key) ? '' : ' no'}`; t.b.setAttribute('aria-pressed', on); t.b.querySelector('.tick')?.remove(); if (on && (many || p.roles)) t.b.append(el(`<span class="tick${pair && many ? ' job' : ''}">${esc(pair && many ? pair[(i + (p.swap ? 1 : 0)) % 2] : '✓')}</span>`)); }
+    const h = $('#sheet header h3 .cnt'); if (h) h.textContent = `${n} of ${p.max}`;
+    const more = !p.roles && p.next && !p.next.opts.some((o) => o.k === 'done') && (many || !n); ok.disabled = more; ok.className = `btn ${n || more ? 'go' : 'line'}`;
+    ok.textContent = !n && !more ? DONEWORD[a.l] || 'Take none' : more && many ? `Choose ${p.exact ? p.max - n : 1} more` : many || p.roles ? 'Done' : n ? `Choose ${nm(all.find((t) => t.id === sels[0]).c)}` : 'Choose';
+    if (swap) swap.hidden = !(many && n === 2);
+  }
+  async function tap(t) {
+    if (pk !== p) return; const i = sels.indexOf(t.id);
+    if (p.roles) { sels[t.role] = i >= 0 ? null : t.id; return mark(); }
+    if (!many) { sels.length = 0; if (i < 0) sels.push(t.id); return mark(); }
+    if (i < 0 && t.b.classList.contains('no')) return toast(p.next ? 'That one doesn’t go with what you chose.' : 'To change it, tap a chosen card again first.');
+    if (p.wait) return; if (i >= 0) sels.splice(i, 1); else sels.push(t.id); p.wait = true; if (i < 0) t.b.classList.add('sel'); else t.b.classList.remove('sel');
+    try { const w = sels.map((id) => all.find((x) => x.id === id).key), r = w.length ? await ask({ op: 'peek', g: moves(), wants: w, pair: !!pair }) : { kept: [], next: a }; if (pk !== p) return; p.next = r.next; sels.length = r.kept.length; if (!r.next && p.exact) for (const x of all) if (sels.length < p.max && !sels.includes(x.id)) sels.push(x.id); /* only one answer left: the rules take it */ if (r.next) r.next.opts.forEach((o) => { if (o.k !== 'done') { if (!p.extra.some((x) => cardKey(x) === cardKey(o))) p.extra.push(o); put(g0, o); } }); mark(); } catch (e) { return crash(e); } finally { p.wait = false; }
+  }
+  if (p.roles) p.roles.forEach((r, i) => { const o = r.opts.filter((x) => x.k !== 'done'), g = el('<div class="grid"></div>'), t = ASK[a.l]?.(r.np, r)?.[1] || 'Take a card.'; body.push(el(`<h4 class="part">${esc(t.replace(/, or none\.$/, '.'))}</h4>`)); if (!o.length) return body.push(note('None in your deck.')); o.forEach((x) => put(g, x, i)); body.push(g); });
+  else { a.opts.filter((o) => o.k !== 'done').forEach((x) => put(g0, x)); p.extra.forEach((x) => put(g0, x)); if (!all.length && pool) body.push(note('There’s nothing here you can take.')); body.push(g0); }
+  const rest = (pool || []).filter((c) => !all.some((x) => x.c === c)); if (rest.length) body.push(note(a.look ? 'The other cards you looked at' : a.theirhand ? 'The rest of the bot’s hand' : 'The rest of your deck'), dimmed(rest, (c) => readCard(c, [btn('Back', () => shut())])));
+  if (a.prized) body.push(note(a.prized.length ? `Not in your deck, so in your Prizes: ${listed(a.prized.map(nm))}` : ''));
+  if (many) { const w = MANY[a.l]; sub = typeof w === 'function' ? w(p.max) : w || `Choose ${p.exact ? plural(p.max, 'card') : `up to ${plural(p.max, 'card')}`} ${a.search || a.look ? 'from your deck' : a.theirhand ? 'from the bot’s hand' : { hand: 'from your hand', discard: 'from the discard pile' }[a.opts.find((o) => o.k !== 'done')?.z] || 'to discard'}.`; } else if (p.roles) sub = p.max === 2 ? 'Take one of each, or fewer.' : `Take up to ${p.max}, one of each kind.`;
+  const s = sheet({ title, sub, close: false, body, foot: [src, swap, ok].filter(Boolean) }); if (many || p.roles) s.querySelector('header h3').prepend(el('<span class="cnt"></span>')); mark();
+}
+const dimmed = (list, f) => { const g = gridOf(group(list), f); g.classList.add('fade'); return g; };
+/** A search that found nothing to take still shows the deck, as it would across a real table. */
+async function seen(ev) {
+  const e = ev.find((x) => x.t === 'saw'); if (!e || !game || !V || V.over !== null) return;
+  await new Promise((ok) => { const open = () => sheet({ title: nm(e.src), sub: !e.none ? 'What’s left in your deck.' : e.look ? 'Nothing here you can take.' : 'There’s nothing in your deck you can take. This is what’s left in it.', body: [dimmed(e.c, (c) => sheet({ title: nm(c), body: fullCard(c), foot: [btn('Back', () => shut())], onClose: open })), ...(e.prized.length ? [el(`<p class="note">Not in your deck, so in your Prizes: ${esc(listed(e.prized.map(nm)))}</p>`)] : [])], foot: [btn('Done', () => shut(), 'go')], onClose: ok }); open(); });
 }
 
 // ------------------------------------------------------------------------------------------ a game from deal to end
@@ -248,6 +291,7 @@ function lines(ev, acts) {
     if (e.t === 'front') say(`${nm(e.c)} is ${e.q ? 'the bot’s' : 'your'} Active Pokémon now.`);
     if (e.t === 'cond') say(e.is.length ? `${e.q ? 'The bot’s' : 'Your'} Active Pokémon is ${e.is.join(' and ')}.` : `${e.q ? 'The bot’s' : 'Your'} Active Pokémon has no Special Conditions now.`);
     if (e.t === 'stadium') say(e.c >= 0 ? `Stadium in play: ${nm(e.c)}.` : 'The Stadium left play.');
+    if (e.t === 'saw' && e.none) say(e.look ? `${who(0)} looked at ${plural(e.c.length, 'card')} and took nothing.` : `${who(0)} looked through your deck and took nothing.`);
     if (e.t === 'deckout') say(`${p} can’t draw a card at the start of the turn.`);
   }
   if (turn) { out.push([2, `Turn ${turn.n}: ${turn.p ? BOT : 'you'}`]); if (drawn !== null) out.push([turn.p, turn.p ? `${BOT} drew a card.` : `You drew ${nm(drawn)}.`]); }
@@ -270,9 +314,16 @@ async function show(ev, p) {
 }
 /** Both sides turn their starting Pokémon face up. */
 function opening(back = 0) { const line = (s, w) => `${w} ${w === 'You' ? 'start' : 'starts'} with ${nm(s.active.c)}${s.bench.length ? `. On the Bench: ${listed(s.bench.map((m) => nm(m.c)))}` : ''}.`; game.log.splice(game.log.length - back, 0, [0, line(V.me, 'You')], [1, line(V.bot, BOT)]); if (!back) game.log.push([2, `Turn 1: ${V.cur ? BOT : 'you'}`]); }
-async function act(i) {
-  if (busy || !game || !(i >= 0)) return; busy = true; aim = null; plan = null; const g = game;
-  sample(); try { const r = await call({ op: 'step', i }); g.ch.push(i); keep(); await show(r.ev, 0); await loop(); } catch (e) { crash(e); } finally { busy = false; }
+const act = (i) => (i >= 0 ? take([[i]]) : undefined);
+/** Makes the person's choices in order, each [an option's number or a card's key, how many came before it]. What happened is shown once, after the last. */
+async function take(list) {
+  if (busy || !game) return; busy = true; aim = null; plan = null; pk = null; const g = game, ev = [];
+  sample(); try {
+    const l0 = V.ask.l; for (const [k, np] of list) {
+      const a = np === undefined ? null : (await call({ op: 'view' })).ask; if (np !== undefined && (a?.l !== l0 || a.np > np)) continue; // the rules already took it: it was the only answer
+      const i = typeof k === 'number' ? k : a.opts.findIndex((o) => cardKey(o) === k); if (i < 0) throw new Error(`that choice is gone: ${k}`); const r = await call({ op: 'step', i }); g.ch.push(i); ev.push(...r.ev); }
+    keep(); await show(ev, 0); await seen(ev); await loop();
+  } catch (e) { crash(e); } finally { busy = false; }
 }
 const baseFor = (g) => String((BigInt(g.seed) ^ (BigInt(g.ch.length + 1) * 0x9E3779B97F4A7C15n)) & 0xFFFFFFFFFFFFFFFFn);
 async function loop() {

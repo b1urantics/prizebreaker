@@ -38,6 +38,22 @@
     const v = live[0].s / live[0].n; if (beats(v)) return won();
     return { i: live[0].i, tries, est: Math.max(-1, Math.min(1, v)), ms: now() - t0 };
   }
+  // Choosing several cards at once. The rules take them one by one, so this tries the picks out, notes what could be chosen next,
+  // and puts everything back by playing the game again from its start. The page sends the picks for real only when the person taps Done.
+  const keyOf = (o) => (o.k === 'done' ? 'done' : [o.c, o.z, o.q ?? '', o.s ?? ''].join(':')), real = (a) => a.opts.filter((o) => o.k !== 'done'), deck = (a) => !!(a.search || a.look);
+  function peek({ g, wants, full, pair }) {
+    const back = () => { call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); call({ op: 'first', v: g.first }); g.ch.forEach((i) => call({ op: 'step', i })); };
+    const next = () => { const v = call({ op: 'view' }); return v.over === null && v.who === 0 ? v.ask : null; }, a0 = next(), zone = (a) => real(a)[0] && real(a)[0].z + (real(a)[0].q || 0);
+    // still the same choice: the same effect, from the same place. A single possible answer is taken by the rules themselves, so the count can jump.
+    const same = (b) => b && b.l === a0.l && b.np > a0.np && !(pair && b.np >= 2) && deck(b) === deck(a0) && real(b).every((o) => o.k === 'card') && (!zone(b) || !zone(a0) || zone(b) === zone(a0)) ? b : null;
+    const pick = (i) => { call({ op: 'step', i }); return next(); }, none = (a) => a.opts.findIndex((o) => o.k === 'done'), out = { roles: null, max: 1, exact: true, kept: [], next: a0 };
+    if (full) {
+      if (none(a0) >= 0) { const r = [a0]; let b = same(pick(none(a0))); while (b && r.length < 9) { r.push(b); b = none(b) < 0 ? null : same(pick(none(b))); } back(); if (r.length > 1) return { ...out, roles: r, max: r.length }; }
+      let n = 0, b = a0; while (b && real(b).length && n < 60) { if (none(b) >= 0) out.exact = false; const x = pick(b.opts.findIndex((o) => o.k !== 'done')); n = x && x.l === a0.l && x.np > a0.np ? x.np - a0.np : n + 1; if (pair && n > 2) n = 2; b = same(x); } out.max = Math.max(1, n); back();
+    }
+    if (wants.length) { let b = a0; for (const w of wants) { if (b && b.np > a0.np + out.kept.length) { out.kept.push(w); continue; } const j = b ? b.opts.findIndex((o) => keyOf(o) === w) : -1; if (j < 0) break; out.kept.push(w); b = same(pick(j)); } out.next = b; back(); }
+    return out;
+  }
   async function handle(d) {
     switch (d.op) {
       case 'boot': {
@@ -48,6 +64,7 @@
       case 'net': { if (!d.buf) { x.net(d.which, x.take(0), 0); return true; } const b = new Uint8Array(d.buf); x.net(d.which, put(b), b.length); return true; }
       case 'call': return call(d.m);
       case 'decide': return decide(d);
+      case 'peek': return peek(d);
       case 'replay': { d.list.forEach((i, n) => { try { call({ op: 'step', i }); } catch (e) { throw new Error('replay stopped at ' + n + ': ' + e.message); } }); return call({ op: 'view' }); }
     }
     throw new Error('unknown message');

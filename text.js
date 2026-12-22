@@ -25,7 +25,7 @@ const ASK = {
   'Ultra Ball': (n) => [null, n < 2 ? `Choose the ${ORD[n]} card to discard.` : 'Take a Pokémon from your deck.'],
   'Secret Box': (n) => [null, n < 3 ? `Choose the ${ORD[n]} card to discard.` : `Take ${['an Item', 'a Pokémon Tool', 'a Supporter', 'a Stadium'][n - 3]} from your deck.`],
   "Ciphermaniac's Codebreaking": (n) => [null, n < 2 ? `Choose the ${ORD[n]} card to put on top of your deck.` : 'Which one goes on the very top?'],
-  Crispin: (n) => [null, ['Take a Basic Energy from your deck.', 'Take a Basic Energy of another type.', 'Keep which one? You attach the other.', 'Attach the other one to a Pokémon.'][n]],
+  Crispin: (n, a) => [null, n === 3 ? `Attach ${nm((a.picked.slice(0, 2).find((x) => x.c !== a.picked[2].c) || a.picked[1]).c)} to which Pokémon?` : ['Take a Basic Energy from your deck.', 'Take a Basic Energy of another type.', 'Keep which one? You attach the other.'][n]],
   Dawn: (n) => [null, `Take ${['a Basic', 'a Stage 1', 'a Stage 2'][n]} Pokémon.`], Hilda: (n) => [null, n ? 'Take an Energy card.' : 'Take an Evolution Pokémon.'],
   "Brock's Scouting": (n) => [null, n ? 'Take another Basic Pokémon, or finish.' : 'Take 1 Evolution Pokémon, or up to 2 Basic Pokémon.'], 'Adventure Lantern': (n) => [null, n ? 'Take a Lightning Energy.' : 'Take a Fire Energy.'],
   'Rare Candy': (n) => [null, n ? 'Choose the Basic Pokémon to evolve.' : 'Choose a Stage 2 Pokémon from your hand.'], 'Energy Switch': (n) => [null, n ? 'Move it to which Pokémon?' : 'Choose a Basic Energy to move.'],
@@ -42,6 +42,19 @@ const ASK = {
   'Aura Jab': () => [null, 'Attach a Fighting Energy from the discard pile to which Benched Pokémon?'], 'Sinister Surge': () => [null, 'Attach a Darkness Energy from your deck to which Pokémon?'], "Janine's Secret Art": () => [null, 'Attach a Darkness Energy from your deck to which Pokémon?'],
   Salvatore: (n) => [null, n ? 'Evolve which Pokémon?' : 'Choose the Evolution card.'], 'Teleportation Burst': () => [null, 'Switch with a Benched Pokémon, or stay.'],
 };
+// Choosing several cards at once: what to do, by the engine's name for the choice. (how many)
+const MANY = {
+  Crispin: 'Take up to 2 Basic Energy of different types. One goes to your hand, the other you attach.', "Ciphermaniac's Codebreaking": 'Choose 2 cards to put on top of your deck.', "Brock's Scouting": 'Take 1 Evolution Pokémon, or up to 2 Basic Pokémon.',
+  'Ultra Ball': (n) => `Choose ${plural(n, 'card')} to discard. Then you search your deck.`, 'Secret Box': (n) => `Choose ${plural(n, 'card')} to discard. Then you search your deck.`, 'Prism Tower': (n) => `Choose ${plural(n, 'card')} to discard. Then you draw 1.`,
+  'Xerosic: discard': (n) => `Choose ${plural(n, 'card')} to discard. You keep 3.`, 'Hacking: discard': (n) => `Choose ${plural(n, 'card')} from your hand to discard.`, 'Mirage Barrage': (n) => `Choose ${n} Energy to discard from Greninja ex. Then you choose who takes the damage.`, 'Erasure Ball': (n) => `Discard up to ${n} Energy from your Bench: 60 more damage each.`,
+  'Bellowing Thunder': 'Discard any Basic Energy from your Pokémon: 70 damage each.', 'Rocket Feathers': 'Discard Team Rocket Supporters from your hand: 60 damage each.', 'retreat: discard energy': 'Choose the Energy to discard.', 'Tool Scrapper': 'Choose up to 2 Pokémon Tools to discard.', "Rosa's Encouragement": (n) => `Attach up to ${n} Basic Energy from your discard pile.`,
+  'Buddy-Buddy Poffin': (n) => `Put up to ${n} Basic Pokémon with 70 HP or less on your Bench.`, 'Precious Trolley': 'Put any number of Basic Pokémon on your Bench.',
+  'Energy Recycler': (n) => `Shuffle up to ${n} Basic Energy into your deck.`, 'Sacred Ash': (n) => `Shuffle up to ${n} Pokémon into your deck.`, Gwynn: 'Discard up to 2 Pokémon without a Rule Box. You draw 3 cards for each.', "Explorer's Guidance": 'Choose 2 cards to keep. The others are discarded.', Eri: (n) => `Discard up to ${plural(n, 'Item')} from the bot’s hand.`,
+};
+// How many picks in all, where trying one path can't tell.
+const TOTAL = { "Brock's Scouting": 2, 'Prism Tower': 2, 'Ultra Ball': 2, 'Secret Box': 3, "Ciphermaniac's Codebreaking": 2 };
+// Two picks with different jobs: which is which. The person can swap them.
+const PAIR = { Crispin: ['To hand', 'Attach'], "Ciphermaniac's Codebreaking": ['On top', 'Second'] };
 // Choices that are a number: button words.
 const YES = (a, b) => (n) => (n ? a : b);
 const NUM = {
