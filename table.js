@@ -131,7 +131,7 @@ function dragCard(b) {
     spotsAt = drop ? [] : live[0].filter((e) => t.some((y) => y.s === e._s)).map((e) => ({ ...box(e), e, s: e._s })); if (drop) $('#table').classList.add('drop'); else for (const q of [0, 1]) live[q].forEach((e) => cls(e, 'mon' + (e._u ? ' pic' : '') + (!q && t.some((y) => y.s === e._s) ? ' hot' : ' fade')));
     return true;
   };
-  b.addEventListener('pointerdown', (v) => { if (id !== null || v.button) return; sx = lx = v.clientX; sy = v.clientY; lt = v.timeStamp; vx = 0; id = v.pointerId; cancelAnimationFrame(H.glide); clearTimeout(press); press = setTimeout(() => { if (!g && !pan && id !== null) { id = null; b.dataset.held = '1'; readCard(b._x.c); } }, 430); });
+  b.addEventListener('pointerdown', (v) => { if (id !== null || v.button) return; sx = lx = v.clientX; sy = v.clientY; lt = v.timeStamp; vx = 0; id = v.pointerId; if (v.pointerType === 'mouse') { try { b.setPointerCapture(id); } catch { /* a quick flick must not lose the card */ } } cancelAnimationFrame(H.glide); clearTimeout(press); press = setTimeout(() => { if (!g && !pan && id !== null) { id = null; b.dataset.held = '1'; readCard(b._x.c); } }, 430); });
   b.addEventListener('pointermove', (v) => {
     if (id !== v.pointerId) return; const dx = v.clientX - sx, dy = v.clientY - sy;
     if (!g) {
