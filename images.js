@@ -1,8 +1,9 @@
-// The person's own card images. They pick their zip in Files; only the cards these decks use are read out of it, shrunk and kept on this phone.
-// Nothing is uploaded, and the zip is never read whole: just its index at the end, then one card at a time.
+// Shipped art is available without a file picker. Optional imports stay on the device
+// and take precedence over the included printing of each matching card.
 window.Pics = (() => {
   const SETS = { SVI: ['sv1', 'Scarlet & Violet'], TEF: ['sv5', 'Temporal Forces'], TWM: ['sv6', 'Twilight Masquerade'], SFA: ['sv6pt5', 'Shrouded Fable'], SCR: ['sv7', 'Stellar Crown'], SSP: ['sv8', 'Surging Sparks'], PRE: ['sv8pt5', 'Prismatic Evolutions'], JTG: ['sv9', 'Journey Together'], DRI: ['sv10', 'Destined Rivals'], BLK: ['zsv10pt5', 'Black Bolt'], WHT: ['rsv10pt5', 'White Flare'], MEG: ['me1', 'Mega Evolution'], PFL: ['me2', 'Phantasmal Flames'], ASC: ['me2pt5', 'Ascended Heroes'], POR: ['me3', 'Perfect Order'], CRI: ['me4', 'Chaos Rising'], PBL: ['me5', 'Pitch Black'], '30C': ['me55', '30th Celebration'], DLR: ['me6', 'Delta Reign'], MEE: ['mee', 'Mega Evolution Energies'] };
   let list = [], urls = new Map(), have = new Set();
+  const picture = id => urls.get(id) || CardArt.url(id) || null;
   const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const num = (s) => String(s).split('/')[0].trim().replace(/^0+(?=\d)/, '').toLowerCase();
 
@@ -51,15 +52,15 @@ window.Pics = (() => {
   const show = (id, buf) => { if (urls.has(id)) URL.revokeObjectURL(urls.get(id)); urls.set(id, URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' }))); have.add(id); };
   let loaded = null, bigs = new Set(), sharp = [];
   /** The sharp version of a card's picture, ready to draw. The last few stay in memory. */
-  async function big(id) { if (!bigs.has(id)) return null; let s = sharp.find((x) => x[0] === id); if (!s) { const b = await store.get('pics', 'big/' + id); if (!b) return null; s = [id, URL.createObjectURL(new Blob([b], { type: 'image/jpeg' }))]; sharp.push(s); if (sharp.length > 12) URL.revokeObjectURL(sharp.shift()[1]); const im = new Image(); im.src = s[1]; await im.decode?.().catch(() => {}); } return s[1]; }
+  async function big(id) { if (!bigs.has(id)) return picture(id); let s = sharp.find((x) => x[0] === id); if (!s) { const b = await store.get('pics', 'big/' + id); if (!b) return null; s = [id, URL.createObjectURL(new Blob([b], { type: 'image/jpeg' }))]; sharp.push(s); if (sharp.length > 12) URL.revokeObjectURL(sharp.shift()[1]); const im = new Image(); im.src = s[1]; await im.decode?.().catch(() => {}); } return s[1]; }
   /** Swaps the small picture on a reading sheet for the sharp one. */
   async function sharpen(im) { const id = cards[+im.dataset.big]?.id; im.onclick = () => fill(im.src, im.alt); const u = await big(id); if (u) im.src = u; }
   function fill(src, alt) { const v = el('<button id="fill" aria-label="Close"><img></button>'); v.firstChild.src = src; v.firstChild.alt = alt; v.onclick = () => v.remove(); document.body.append(v); }
   /** Gets the pictures of the two decks ready to draw, so none of them pops in late. */
-  let warmed = []; const warm = (...ks) => { warmed = [...new Set(ks.flatMap((k) => (decks[k]?.cards || []).map(([id]) => urls.get(id))).filter(Boolean))].map((u) => { const im = new Image(); im.src = u; im.decode?.().catch(() => {}); return im; }); };
+  let warmed = []; const warm = (...ks) => { warmed = [...new Set(ks.flatMap((k) => (decks[k]?.cards || []).map(([id]) => picture(id))).filter(Boolean))].map((u) => { const im = new Image(); im.src = u; im.decode?.().catch(() => {}); return im; }); };
   // cards that came with a newer bot and were never looked for in the zip
   const count = () => { const t = new Set(ls.get('pb.pictried') || []), was = ls.get('pb.picneed') || 0, now = have.size ? list.filter((c) => !have.has(c.id) && !t.has(c.id)).length : 0; ls.set('pb.picneed', now); if (now && PBAPP) topUp(); if ((now !== was || (have.size && !bigs.size)) && !$('#home').hidden && $('#sheet').hidden) home(); };
-  const use = (c) => { list = c; if (loaded) loaded.then(count); loaded ||= (async () => { const ks = (await store.keys('pics')) || []; for (const k of ks) { if (k.startsWith('big/')) { bigs.add(k.slice(4)); continue; } const b = await store.get('pics', k); if (b) show(k, b); } count(); if (ks.length && V && !busy) { draw(); resume(); } })(); return loaded; };
+  const use = (c) => { list = c; if (loaded) loaded.then(count); loaded ||= (async () => { const ks = (await store.keys('pics')) || []; for (const k of ks) { if (k.startsWith('big/')) { bigs.add(k.slice(4)); continue; } const b = await store.get('pics', k); if (b) show(k, b); } count(); if (ks.length) refreshCardArt(); })(); return loaded; };
 
   // ---- the home-screen app keeps a copy of the zip, so cards from later bots need no second visit to Files
   const ZIP = 'zip'; let topping = false;
@@ -96,19 +97,41 @@ window.Pics = (() => {
         if (PBAPP) { tx.textContent = 'Keeping a copy for cards that come later…'; pr.removeAttribute('value'); r.zip = await keepZip(f, (v) => { pr.value = v; }); }
         const back = ((await store.keys('pics')) || []).filter((k) => !k.startsWith('big/')).length; if (back < have.size) r.kept = false; // asked back, not assumed
         const info = { zip: !!r.zip, back, err: r.kept ? undefined : store.trouble(), cards: have.size, of: r.total, seconds: +((performance.now() - t0) / 1000).toFixed(1), mb: Math.round((use1?.usage || 0) / 1e6), kept: !!kept, stored: r.kept }; ls.set('pb.zip', info); prefs.pics = have.size; savePrefs(); shut(1); home(); (done || (() => {}))();
-        if (r.missing.length || !r.kept || r.stopped) sheet({ title: r.stopped ? 'Stopped' : 'Images loaded', sub: `${have.size} of ${r.total} cards have an image now`, body: `${r.kept ? '' : '<p>They show now, but this browser didn’t let the page keep them, so they’re gone when it closes or reloads.</p>'}${r.missing.length ? `<p>These keep the plain card: ${esc(r.missing.slice(0, 40).join(', '))}${r.missing.length > 40 ? ' and others' : ''}.</p>` : ''}`, foot: [btn('Done', () => shut(), 'go')] }); else toast(`All ${r.total} cards have an image now.`, 3000);
+        if (r.missing.length || !r.kept || r.stopped) sheet({ title: r.stopped ? 'Stopped' : 'Images loaded', sub: `${have.size} of ${r.total} cards have an image now`, body: `${r.kept ? '' : '<p>They show now, but this browser didn’t let the page keep them, so they’re gone when it closes or reloads.</p>'}${r.missing.length ? `<p>These keep their included image or text card: ${esc(r.missing.slice(0, 40).join(', '))}${r.missing.length > 40 ? ' and others' : ''}.</p>` : ''}`, foot: [btn('Done', () => shut(), 'go')] }); else toast(`Custom images loaded for all ${r.total} cards.`, 3000);
       } catch (e) { sheet({ title: 'That didn’t work', sub: String(e.message || e), body: '<p>Nothing was changed. If the zip is still in iCloud, open Files and download it first.</p>', foot: [btn('Try again', () => pick(done), 'go')] }); }
     };
     input.click();
   }
-  /** What the start screen should say about images, if anything. The page's own storage remembers that there were some, so it can tell when the phone threw them away. */
-  const notice = () => { if (!have.size && !checked) return null; if (!have.size) return prefs.pics ? ['Your phone cleared the card images.', PBAPP ? 'One tap brings them back from your zip.' : 'Browsers can throw away what a page inside Claude keeps once they are closed. One tap brings them back.'] : null; if (!bigs.size) return ['Your card images can be sharper.', 'Load the zip once more to read cards up close.']; const n = ls.get('pb.picneed') || 0; return n ? [`${plural(n, 'card')} in this version ${n === 1 ? 'has' : 'have'} no image yet.`, 'Load the zip once more. Only the new ones are read.'] : null; };
   async function kept() { const z = await store.get('kv', ZIP).catch(() => null), e = await navigator.storage?.estimate?.().catch(() => null), p = await navigator.storage?.persisted?.().catch(() => false); return `<p>${z ? `A copy of your zip (${Math.round(z.size / 1e6)} MB) stays in this app, so new cards get their images by themselves. ` : ''}${e?.usage ? `Everything here takes ${Math.round(e.usage / 1e6)} MB. ` : ''}${p ? 'This phone has agreed to keep it.' : ''}</p>`; }
-  let checked = false; const peek = async () => { const ks = (await store.keys('pics')) || []; checked = true; if (!ks.length && prefs.pics && !$('#home').hidden && $('#sheet').hidden) home(); };
-  async function panel() {
-    if (!list.length && !(await withLoad('Opening the card list', (p) => loadBot(entry(prefs.dir), 'none', p)))) return; await use(list);
-    const foot = [btn(have.size ? 'Load images again' : 'Load my card images', () => pick(), 'go')]; if (have.size) foot.unshift(btn('Remove images', async () => { await store.clear('pics'); await dropZip(); urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); have.clear(); bigs.clear(); warmed = []; ls.del('pb.pictried'); prefs.pics = 0; savePrefs(); count(); panel(); toast('Images removed.'); }, 'line'));
-    sheet({ title: 'Card images', body: `<p><b>${have.size} of ${list.length}</b> cards in these decks have an image on this device.</p><p>Pick your card image zip from Files. Only the cards these decks use are read out of it and kept on this device. Nothing is uploaded, and the table works without images.</p>${PBAPP ? await kept() : ''}`, foot });
+  function peek() {
+    CardArt.load();
+    use(list);
   }
-  return { pick, notice, peek, sharp: big, sharpen, warm, use, url: (i) => urls.get(cards[i]?.id) || null, panel, load, have, _: { openZip, catalog, match, keepZip, getZip, dropZip } };
+  async function panel() {
+    await use(list);
+    const info = el('<p id="art-status" role="status"></p>');
+    const retry = btn('Retry download', () => CardArt.load(), 'go');
+    retry.id = 'art-retry';
+    retry.hidden = true;
+    const body = [info, retry, el('<p class="note">Prizebreaker downloads the card images automatically. The first download is about 18 MB. You can play while the images load.</p>')];
+    const foot = [btn('Use a custom ZIP', () => pick(), 'line')];
+    if (have.size) {
+      body.push(el('<p>You have ' + plural(have.size, 'custom image') + ' on this device. These take priority over included images.</p>'));
+      if (PBAPP) body.push(el('<div>' + await kept() + '</div>'));
+      foot.unshift(btn('Remove custom images', async () => {
+        await store.clear('pics');
+        await dropZip();
+        urls.forEach(u => URL.revokeObjectURL(u));
+        sharp.forEach(([, u]) => URL.revokeObjectURL(u));
+        sharp = []; warmed = []; urls.clear(); have.clear(); bigs.clear();
+        ls.del('pb.pictried'); ls.del('pb.zip'); prefs.pics = 0; savePrefs(); count();
+        panel(); toast('Custom images removed.');
+      }, 'line'));
+    } else {
+      body.push(el('<p class="note">You can optionally choose a different printing from your own ZIP. Custom images stay on this device.</p>'));
+    }
+    sheet({ title: 'Card images', body, foot });
+    CardArt.status();
+  }
+  return { pick, peek, sharp: big, sharpen, warm, use, url: (i) => picture(cards[i]?.id), panel, load, get have() { return new Set([...CardArt.ids(), ...have]); }, _: { openZip, catalog, match, keepZip, getZip, dropZip } };
 })();

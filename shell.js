@@ -10,8 +10,8 @@ const Shell = (() => {
   if (standalone) navigator.storage?.persist?.().catch(() => {});
   /** In a browser tab: how to put it on the Home Screen. */
   function install() {
-    if (standalone || (!ios && !/Android/.test(navigator.userAgent))) return null; const steps = ios ? ['Tap <b>Share</b>. If you don’t see it, tap <b>•••</b> first.', 'Tap <b>Add to Home Screen</b>, then <b>Add</b>.', 'Open Prizebreaker from your Home Screen and load your card images there.'] : ['Open your browser’s menu.', 'Choose <b>Install</b> or <b>Add to Home Screen</b>.'];
-    return el(`<div class="panel new" id="install"><p class="big" style="font-size:24px;color:#1b2325">Put it on your Home Screen</p><ol style="margin:0 0 10px;padding-left:22px">${steps.map((s) => `<li>${s}</li>`).join('')}</ol><p>The Home Screen app is full screen, and it keeps its own games and images. What you load in this tab stays in this tab.${ls.get('pb.to') ? ' You can also just play here. In the Home Screen app, press Send game after your first game and paste your invite link there once.' : ''}</p></div>`);
+    if (standalone || (!ios && !/Android/.test(navigator.userAgent))) return null; const steps = ios ? ['Tap <b>Share</b>. If you don’t see it, tap <b>•••</b> first.', 'Tap <b>Add to Home Screen</b>, then <b>Add</b>.', 'Open Prizebreaker from your Home Screen. Card images download automatically.'] : ['Open your browser’s menu.', 'Choose <b>Install</b> or <b>Add to Home Screen</b>.'];
+    return el(`<div class="panel new" id="install"><p class="big" style="font-size:24px;color:#1b2325">Put it on your Home Screen</p><ol style="margin:0 0 10px;padding-left:22px">${steps.map((s) => `<li>${s}</li>`).join('')}</ol><p>The Home Screen app keeps its own games and any custom images you import.${ls.get('pb.to') ? ' You can also just play here. In the Home Screen app, press Send game after your first game and paste your invite link there once.' : ''}</p></div>`);
   }
   /** Saves every deck's player of the version in use, so any game can start with no connection. */
   async function offline(sheetEl) {

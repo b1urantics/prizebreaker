@@ -70,7 +70,7 @@ function plate(c) {
   return `<span class="plate r"><span class="kd"><svg viewBox="0 0 24 24" aria-hidden="true">${GLYPH[sort(c)]}</svg>${esc(kind(c))}</span><span class="tx">${esc(text)}</span></span>`;
 }
 const face = (c) => `<span class="nm" style="${snug(c.name, 13, 74)}">${esc(c.name)}</span>${art(c.i) ? `${art(c.i)}<span class="sub">${isMon(c) ? `${kind(c)}, ${c.hp} HP` : esc(kind(c))}</span>` : plate(c)}`;
-function tile(i, n, at) { const c = cards[i], b = el(`<button class="tile${window.Pics?.url(i) ? ' pic' : ''}" style="--t:${tint(c)}">${face(c)}${n > 1 ? `<span class="n">×${n}</span>` : ''}${at ? `<span class="at">${esc(at)}</span>` : ''}</button>`); b._c = i; b.setAttribute('aria-label', c.name + (n > 1 ? `, ${n} copies` : '') + (at ? `, ${at}` : '')); return b; }
+function tile(i, n, at) { const c = cards[i], b = el(`<button data-face="${i}" class="tile${window.Pics?.url(i) ? ' pic' : ''}" style="--t:${tint(c)}">${face(c)}${n > 1 ? `<span class="n">×${n}</span>` : ''}${at ? `<span class="at">${esc(at)}</span>` : ''}</button>`); b._c = i; b.setAttribute('aria-label', c.name + (n > 1 ? `, ${n} copies` : '') + (at ? `, ${at}` : '')); return b; }
 function fullCard(i, s) {
   const c = cards[i], u = window.Pics?.url(i), cost = (a) => (a.cost || []).map(pip).join('') || '<span class="k">Free</span>';
   const rules = (c.rules || []).filter((r) => !/^You may play (any number of|only 1)|^As long as this Pokémon is on your Bench, prevent all damage/.test(r) || !isMon(c) && !/^You may play/.test(r));
@@ -82,7 +82,37 @@ function fullCard(i, s) {
   let on = '';
   if (s) { const fx = { cant_attack: 'Can’t attack this turn or next.', cant_use: 'One of its attacks is locked.', cant_retreat: 'Can’t retreat.', prevent_damage: 'Protected from attack damage and effects.', damage_reduce: 'Takes less damage.', atk_minus: 'Its attacks do less damage.' };
     on = `<div class="full now"><div class="in"><div><b class="hpl">${s.hp - s.dmg}</b> of ${s.hp} HP left${s.dmg ? `, <b>${s.dmg} damage</b>` : ''}</div>${s.energy.length ? `<div>Energy: ${esc(listed(s.energy.map(nm)))}</div>` : ''}${s.tools.length ? `<div>Tool: ${esc(listed(s.tools.map(nm)))}</div>` : ''}${s.stack.length > 1 ? `<div>Evolved from: ${esc(s.stack.slice(0, -1).map(nm).join(', '))}</div>` : ''}${s.fx.map((f) => `<div>${fx[f[0]] || ''}</div>`).join('')}</div></div>`; }
-  return on + (u ? `<img class="shot" src="${u}" data-big="${i}" alt="${esc(c.name)}. Tap to fill the screen.">` : '') + `<div class="full" style="--t:${tint(c)}"><div class="top"><b>${esc(c.name)}</b><span>${isMon(c) ? `${c.hp} HP ${pip(typeOf(c))}` : c.supertype === 'Trainer' ? `<svg viewBox="0 0 24 24" class="gl" aria-hidden="true">${GLYPH[sort(c)]}</svg>` : pip(typeOf(c))}</span></div><div class="in">${body.join('')}</div></div>`;
+  return on + (u ? `<img class="shot" src="${u}" data-big="${i}" alt="${esc(c.name)}. Tap to fill the screen.">` : `<img hidden class="shot" data-wait="${i}" alt="${esc(c.name)}. Tap to fill the screen.">`) + `<div class="full" style="--t:${tint(c)}"><div class="top"><b>${esc(c.name)}</b><span>${isMon(c) ? `${c.hp} HP ${pip(typeOf(c))}` : c.supertype === 'Trainer' ? `<svg viewBox="0 0 24 24" class="gl" aria-hidden="true">${GLYPH[sort(c)]}</svg>` : pip(typeOf(c))}</span></div><div class="in">${body.join('')}</div></div>`;
+}
+
+// Only fill in artwork. A download must never restart a choice, move a card or dismiss a sheet.
+function refreshCardArt() {
+  if (!cards.length) return;
+  const pics = window.Pics;
+  for (const tile of document.querySelectorAll('.tile[data-face]:not(.pic)')) {
+    const i = +tile.dataset.face;
+    if (!pics.url(i)) continue;
+    tile.querySelector('.nm')?.remove();
+    tile.querySelector('.plate')?.remove();
+    tile.insertAdjacentHTML('afterbegin', face(cards[i]));
+    tile.classList.add('pic');
+  }
+  for (const im of document.querySelectorAll('img[data-wait]')) {
+    const url = pics.url(+im.dataset.wait);
+    if (!url) continue;
+    im.dataset.big = im.dataset.wait;
+    delete im.dataset.wait;
+    im.src = url; im.hidden = false;
+    pics.sharpen(im);
+  }
+  if (!V || $('#table').hidden) return;
+  for (const el of document.querySelectorAll('#table .hc, #table .mon')) {
+    const url = pics.url(el._x?.c ?? el._m?.c);
+    if (!url || el._u === url || !el.art) continue;
+    if (el._m) paintMon(el, el._q, el._m);
+    else { el.art.style.backgroundImage = 'url(' + url + ')'; el._u = url; }
+    el.classList.add('pic');
+  }
 }
 
 // ------------------------------------------------------------------------------------------ sheets, toasts, the centre stage
@@ -111,7 +141,7 @@ async function stage(html, ms) {
   await new Promise((r) => { const t = setTimeout(r, ms * speed()); stageEnd = () => { clearTimeout(t); r(); }; }); stageEnd = null; stageT = setTimeout(() => s.classList.remove('on'), 130 * speed());
 }
 document.addEventListener('pointerdown', () => stageEnd?.(), true);
-const bigCard = (i) => { const c = cards[i]; return `<span class="tile big${window.Pics?.url(i) ? ' pic' : ''}" style="--t:${tint(c)}">${face(c)}</span>`; };
+const bigCard = (i) => { const c = cards[i]; return `<span data-face="${i}" class="tile big${window.Pics?.url(i) ? ' pic' : ''}" style="--t:${tint(c)}">${face(c)}</span>`; };
 /** Press and hold: read a card anywhere. */
 function hold(e, f) { let t, x, y; e.addEventListener('pointerdown', (v) => { if (v.button) return; x = v.clientX; y = v.clientY; clearTimeout(t); t = setTimeout(() => { e.dataset.held = '1'; f(); }, 430); }); const c = () => clearTimeout(t); e.addEventListener('pointermove', (v) => { if (Math.hypot(v.clientX - x, v.clientY - y) > 9) c(); }); e.addEventListener('pointerup', c); e.addEventListener('pointercancel', c); e.addEventListener('pointerleave', c); e.addEventListener('contextmenu', (v) => { v.preventDefault(); if (matchMedia('(pointer: fine)').matches) f(); }); e.addEventListener('click', (v) => { if (e.dataset.held) { delete e.dataset.held; v.stopImmediatePropagation(); v.preventDefault(); } }, true); }
 
@@ -261,7 +291,7 @@ function crash(e) {
   sheet({ title: 'The rules engine stopped', sub: 'Your game is saved up to the last move.', body: `<p>${PBAPP ? 'Copy this and send it to whoever gave you the app' : 'Copy this for Claude in the chat'}: it says exactly where it stopped.</p><p class="note">${esc(e.message || e)}</p>`, close: false, foot: [btn('Copy', () => copy(JSON.stringify({ stopped: String(e.message || e), game: { ...g, log: undefined } }))), btn('Try again', () => { shut(1); resumeGame(g); }, 'go'), btn('Drop this game', async () => { shut(1); await dropSave(); home(); }, 'line')] });
 }
 const newSeed = () => { const a = new BigUint64Array(1); crypto.getRandomValues(a); return String(a[0]); };
-async function withLoad(title, f) { const p = el('<progress max="1" value="0"></progress>'); sheet({ title, sub: 'The first load is about 9 MB, then it stays on this device.', body: [p], close: false }); try { await f((x) => { p.value = x; }); shut(1); return true; } catch (e) { sheet({ title: 'That didn’t load', sub: String(e.message || e), body: '<p>Check the connection and try again.</p>', foot: [btn('Close', () => shut())] }); return false; } }
+async function withLoad(title, f) { const p = el('<progress max="1" value="0"></progress>'); sheet({ title, sub: 'Game files are saved on this device. Card images load separately in the background.', body: [p], close: false }); try { await f((x) => { p.value = x; }); shut(1); return true; } catch (e) { sheet({ title: 'That didn’t load', sub: String(e.message || e), body: '<p>Check the connection and try again.</p>', foot: [btn('Close', () => shut())] }); return false; } }
 /** The first lines of a game's log: decks, who goes first, mulligans. */
 function dealt(h, b, v, d, how, f) {
   game.log.push([2, `${deckName(h)} (you) against ${deckName(b)} (${BOT} ${v})`], [2, how === 'flip' ? `${d.coin ? BOT : 'You'} won the coin flip. ${f ? BOT + ' goes' : 'You go'} first.` : `${f ? BOT + ' goes' : 'You go'} first.`]);
