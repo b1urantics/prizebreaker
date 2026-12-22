@@ -1,6 +1,6 @@
 {
  "name": "Prizebreaker",
- "latest": "1.1",
+ "latest": "1.2",
  "versions": [
   {
    "v": "1.0",
@@ -82,6 +82,69 @@
     "tau": 0.05,
     "minp": 0.02,
     "cap": 4000
+   }
+  },
+  {
+   "v": "1.2",
+   "dir": "bots/v1.2",
+   "date": "2026-12-22",
+   "changed": "It closes out games better: near the end it first searches the whole turn for a win. 31 of the 32 decks now have their own trained player, and nearly all of them practiced more.",
+   "measured": [
+    "Won 55.7% of 2,048 games against 1.1, on the same deals and in every matchup. The true figure is probably between 53.9% and 57.5%.",
+    "In a game a person played against 1.1, it finds the win 1.1 missed in 22 of 25 tries.",
+    "Not tested against a strong person."
+   ],
+   "players": {
+    "alakazam": "alakazam_g",
+    "alakazam_dusknoir": "alakazam_dusknoir",
+    "alakazam_g": "alakazam_g",
+    "base": "bots/v1.0/base",
+    "basic_box": "basic_box",
+    "beedrill": "beedrill",
+    "crustle": "crustle",
+    "dhelmise": "dhelmise",
+    "dragapult": "dragapult",
+    "dragapult_blaziken": "dragapult_blaziken",
+    "dragapult_dusknoir": "dragapult_dusknoir",
+    "dragapult_g": "dragapult_g",
+    "dudunsparce": "dudunsparce",
+    "excadrill": "excadrill",
+    "festival": "festival",
+    "festival_a": "bots/v1.0/festival_a",
+    "festival_b": "festival",
+    "garchomp": "garchomp",
+    "greninja": "greninja",
+    "greninja_ex": "greninja_ex",
+    "honchkrow": "honchkrow",
+    "hydrapple": "hydrapple",
+    "lopunny": "lopunny",
+    "lucario": "lucario",
+    "rayquaza": "rayquaza",
+    "rocket_mewtwo": "rocket_mewtwo",
+    "sharpedo": "sharpedo",
+    "slowking": "slowking",
+    "talonflame": "talonflame",
+    "typhlosion": "typhlosion",
+    "venusaur": "venusaur",
+    "zoroark": "zoroark"
+   },
+   "bytes": {
+    "engine.wasm": 814908,
+    "cards.json": 139078,
+    "net": 4240322
+   },
+   "think": {
+    "sims": 64,
+    "top": 5,
+    "turns": 2,
+    "tau": 0.05,
+    "minp": 0.02,
+    "cap": 4000,
+    "flat": 1,
+    "pz": 0.02,
+    "spd": 0.01,
+    "win": 3,
+    "ws": 200
    }
   }
  ]

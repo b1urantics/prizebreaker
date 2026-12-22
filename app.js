@@ -299,6 +299,7 @@ function dealt(h, b, v, d, how, f) {
 }
 const lastLine = (res, how) => [2, `${res === 'W' ? 'You won' : res === 'L' ? BOT + ' won' : 'Draw'}: ${HOW[how].toLowerCase()}.`];
 async function newGame(h, b, first) {
+  savePrefs(); // from the first game on, a new bot waits for the Update button
   const v = entry(prefs.dir), keys = decksFor(v), pick = (k) => (keys.includes(k) ? k : keys[Math.floor(Math.random() * keys.length)]); h = pick(h); b = pick(b);
   if (!(await withLoad(`Loading ${BOT} ${v.v}`, (p) => loadBot(v, b, p)))) return;
   busy = true; V = null; const seed = newSeed(), d = await call({ op: 'deal', h, b, seed }); let f = first === 'me' ? 0 : first === 'bot' ? 1 : null; openTable();

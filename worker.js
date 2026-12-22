@@ -11,11 +11,16 @@
     return r;
   };
   const now = () => performance.now();
-  // The bot's choice: try the likeliest options in the same guessed worlds, drop the worse half, repeat.
+  // The bot's choice. From 1.2 on, close to the end it first searches the rest of its turn for a win (cfg.win). Then as always:
+  // try the likeliest options in the same guessed worlds, drop the worse half, repeat.
   function decide({ base, cfg }) {
-    const t0 = now(), h = call({ op: 'think', base, top: cfg.top, minp: cfg.minp, turns: cfg.turns });
-    if (!h.prior || h.live.length < 2 || !cfg.sims) return { i: h.live[0], tries: 0, est: h.v, ms: now() - t0 };
-    let live = h.live.map((i, j) => ({ i, lp: Math.log(h.prior[j]), s: 0, n: 0 })), k = 0, tries = 0, late = false;
+    const t0 = now(); let w = null, tries = 0;
+    if (cfg.win) { w = call({ op: 'win', base, win: cfg.win, ws: 20 }); if (w.i >= 0) for (tries = 20; tries < cfg.ws && now() - t0 < cfg.cap * 0.6; tries += 20) w = call({ op: 'win', base, win: cfg.win, ws: 20, more: 1 }); base = w.base; }
+    const won = () => ({ i: w.i, tries, est: 2 * w.p - 1, ms: now() - t0, win: 1 });
+    if (w && w.p >= 0.85) return won();
+    const h = call({ op: 'think', base, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0 }), beats = (v) => w && w.p > 0.05 && w.p > 0.5 * (1 + v);
+    if (!h.prior || h.live.length < 2 || !cfg.sims) return beats(0) ? won() : { i: h.live[0], tries, est: h.v, ms: now() - t0 };
+    let live = h.live.map((i, j) => ({ i, lp: Math.log(h.prior[j]), s: 0, n: 0 })), k = 0, late = false;
     const rounds = Math.ceil(Math.log2(live.length));
     for (let r = 0; r < rounds && !late; r++) {
       let left = Math.max(2, Math.floor(cfg.sims / rounds / live.length));
@@ -25,11 +30,13 @@
         live.forEach((l, j) => { l.s += v[j]; l.n += n; });
         if (now() - t0 > cfg.cap) { late = true; break; } // a slow phone answers with what it has
       }
-      const f = (l) => l.s / l.n + cfg.tau * l.lp;
+      const q = Math.max(-1, Math.min(1, live.reduce((a, l) => a + l.s / l.n, 0) / live.length)), tau = cfg.tau * Math.max(0, 1 - (cfg.flat || 0) * q * q); // nearly decided: go by the results, not by habit
+      const f = (l) => l.s / l.n + tau * l.lp;
       live.sort((a, b) => f(b) - f(a));
       live = live.slice(0, r + 1 === rounds ? 1 : Math.ceil(live.length / 2));
     }
-    return { i: live[0].i, tries, est: live[0].s / live[0].n, ms: now() - t0 };
+    const v = live[0].s / live[0].n; if (beats(v)) return won();
+    return { i: live[0].i, tries, est: Math.max(-1, Math.min(1, v)), ms: now() - t0 };
   }
   async function handle(d) {
     switch (d.op) {
