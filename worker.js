@@ -16,26 +16,27 @@
   /** How many worlds every option got, and the sums over those: up to the first piece that is missing. */
   const gather = (a, L, k0) => { let m = 0; for (let i = 0; i < a.length; i++) { if (!a[i].s) break; if (i + 1 === a.length || a[i + 1].k !== a[i].k) m = a[i].k + a[i].n - k0; } const s = Array(L).fill(0); for (const p of a) if (p.k + p.n - k0 <= m) p.s.forEach((x, j) => { s[p.o + j] += x; }); return { n: m, s }; };
   // The bot's choice. From 1.2 on, close to the end it first searches the rest of its turn for a win (cfg.win). Then as always:
-  // try the likeliest options in the same guessed worlds, drop the worse half, repeat.
-  function decide({ base, cfg }) {
-    const t0 = now(); let w = null, tries = 0;
-    if (cfg.win) { w = call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20 }); if (w.i >= 0) for (tries = 20; tries < cfg.ws && now() - t0 < cfg.cap * 0.6; tries += 20) w = call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20, more: 1 }); base = w.base; }
+  // try the likeliest options in the same guessed worlds, drop the worse half, repeat. There is no time limit: it always finishes all its tries.
+  // `beat` tells the page how far it is, so a long think neither looks nor counts as stuck.
+  async function decide({ base, cfg }, beat) {
+    const t0 = now(); let w = null, tries = 0, w0 = 0;
+    if (cfg.win) { w = call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20 }); if (w.i >= 0) for (w0 = 0.3, tries = 20; tries < cfg.ws; tries += 20) { w = call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20, more: 1 }); await beat(w0 * tries / cfg.ws); } base = w.base; }
     const won = () => ({ i: w.i, tries, est: 2 * w.p - 1, ms: now() - t0, win: 1 });
     if (w && w.p >= 0.85) return won();
     const h = call({ op: 'think', base, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0, own: cfg.own || 0, bk: cfg.bk || 0 }), beats = (v) => w && w.p > 0.05 && w.p > 0.5 * (1 + v);
     if (!h.prior || h.live.length < 2 || !cfg.sims) return beats(0) ? won() : { i: h.live[0], tries, est: h.v, ms: now() - t0 };
-    let live = h.live.map((i, j) => ({ i, lp: Math.log(Math.max(h.prior[j], 1e-30)), s: 0, n: 0 })), k = 0, late = false;
-    const rounds = Math.ceil(Math.log2(live.length));
-    for (let r = 0; r < rounds && !late; r++) {
-      let left = Math.max(2, Math.floor(cfg.sims / rounds / live.length));
+    let live = h.live.map((i, j) => ({ i, lp: Math.log(Math.max(h.prior[j], 1e-30)), s: 0, n: 0 })), k = 0;
+    const rounds = Math.ceil(Math.log2(live.length)), at = (r, x) => beat(w0 + (1 - w0) * (r + x) / rounds);
+    for (let r = 0; r < rounds; r++) {
+      const all = Math.max(2, Math.floor(cfg.sims / rounds / live.length)); let left = all;
       if (cfg.crew) { // in the same pieces as with helpers (crew.js), so the sums come out the same to the last digit
-        const c = pieces(live.map((l) => l.i), k, left); for (const p of c) { p.s = call({ op: 'run', live: p.live, k: p.k, n: p.n }).s; if (now() - t0 > cfg.cap) break; }
-        const got = gather(c, live.length, k); live.forEach((l, j) => { l.s += got.s[j]; l.n += got.n; }); tries += got.n * live.length; k += left; if (got.n < left) late = true; left = 0; if (!live[0].n) break; }
+        const c = pieces(live.map((l) => l.i), k, left); for (const p of c) { p.s = call({ op: 'run', live: p.live, k: p.k, n: p.n }).s; await at(r, (p.k - k) / left); }
+        const got = gather(c, live.length, k); live.forEach((l, j) => { l.s += got.s[j]; l.n += got.n; }); tries += got.n * live.length; k += left; left = 0; }
       while (left > 0) {
         const n = Math.min(left, 16), v = call({ op: 'run', live: live.map((l) => l.i), k, n }).s;
         k += n; left -= n; tries += n * live.length;
         live.forEach((l, j) => { l.s += v[j]; l.n += n; });
-        if (now() - t0 > cfg.cap) { late = true; break; } // a slow phone answers with what it has
+        await at(r, 1 - left / all);
       }
       const q = Math.max(-1, Math.min(1, live.reduce((a, l) => a + l.s / l.n, 0) / live.length)), tau = cfg.tau * Math.max(0, 1 - (cfg.flat || 0) * q * q); // nearly decided: go by the results, not by habit
       const f = (l) => l.s / l.n + tau * l.lp;
@@ -43,7 +44,7 @@
       live = live.slice(0, r + 1 === rounds ? 1 : Math.ceil(live.length / 2));
     }
     const v = live[0].s / live[0].n; if (beats(v)) return won();
-    return { i: live[0].i, tries, est: Math.max(-1, Math.min(1, v)), ms: now() - t0, late };
+    return { i: live[0].i, tries, est: Math.max(-1, Math.min(1, v)), ms: now() - t0 };
   }
   // ---- helping another worker think (crew.js): this one keeps its own copy of the game and plays out the tries it is given ----
   let mine = null, mineJob = 0;
@@ -73,6 +74,9 @@
     if (wants.length) { let b = a0; for (const w of wants) { if (b && b.np > a0.np + out.kept.length) { out.kept.push(w); continue; } const j = b ? b.opts.findIndex((o) => keyOf(o) === w) : -1; if (j < 0) break; out.kept.push(w); b = same(pick(j)); } out.next = b; back(); }
     return out;
   }
+  const inPage = typeof document !== 'undefined';
+  /** Says how far a choice is, about six times a second. On the page itself it also lets the page breathe, and stops for good once the person has left. */
+  const beatOf = (id) => { let l = now(); return (f) => { if (now() - l < (inPage ? 40 : 150)) return; if (!inPage) { l = now(); self.postMessage({ id, at: f }); return; } self.thinking?.(f); return new Promise((ok) => setTimeout(() => { l = now(); if (self.PBInPage === inTurn) ok(); }, 0)); }; };
   async function handle(d) {
     switch (d.op) {
       case 'boot': {
@@ -83,7 +87,7 @@
       case 'net': { if (!d.buf) { x.net(d.which, x.take(0), 0); return true; } const b = new Uint8Array(d.buf); x.net(d.which, put(b), b.length); return true; }
       case 'theirs': { const n = te.encode(d.deck), k = put(n), b = new Uint8Array(d.buf); x.theirs(k, n.length, put(b), b.length); return true; }
       case 'call': return call(d.m);
-      case 'decide': return decide(d);
+      case 'decide': return decide(d, beatOf(d.id));
       case 'peek': return peek(d);
       case 'try': return attempt(d);
       case 'replay': { d.list.forEach((i, n) => { try { call({ op: 'step', i }); } catch (e) { throw new Error('replay stopped at ' + n + ': ' + e.message); } }); return call({ op: 'view' }); }
@@ -91,6 +95,7 @@
     throw new Error('unknown message');
   }
   const answer = async (d) => { lastPanic = ''; try { return { id: d.id, r: await handle(d) }; } catch (e) { return { id: d.id, err: lastPanic || String(e.message || e) }; } };
-  if (typeof document === 'undefined') { let q = Promise.resolve(); self.onmessage = (e) => { q = q.then(async () => self.postMessage(await answer(e.data))); }; }
-  else self.PBInPage = answer; // only if this browser refuses background workers
+  let q = Promise.resolve(); const inTurn = (d) => (q = q.then(() => answer(d)));
+  if (!inPage) self.onmessage = (e) => { inTurn(e.data).then((a) => self.postMessage(a)); };
+  else self.PBInPage = inTurn; // only if this browser refuses background workers
 })();

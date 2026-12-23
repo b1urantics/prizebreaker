@@ -7,22 +7,30 @@ let BOT = 'Prizebreaker', index = null, cards = [], decks = {}, ver = null, V = 
 const speed = () => window.pbSpeed ?? (prefs.fast ? 0.35 : 1);
 
 // ------------------------------------------------------------------------------------------ worker
-const W = { w: null, n: 0, open: new Map(), dir: null, spec: undefined, page: false };
+const W = { w: null, n: 0, open: new Map(), dir: null, spec: undefined, page: false, quiet: 0, patience: 10, naps: 0 };
+/** Stops the bot at once, whatever it is doing: the person left the game. The next game starts a new worker. */
+function halt() { W.w?.terminate?.(); Crew.end(); W.w = null; W.dir = null; W.open.clear(); self.PBInPage = null; }
+// The bot has no time limit, so a worker the phone has shut down must not look like one that is thinking. A live one is heard from several times a second. After 10 seconds
+// of silence with the page awake (a sleeping page counts nothing), a new worker takes the game up at the same choice, with the same numbers, so it picks the same. Each time it waits twice as long.
+setInterval(() => { if (!game || W.page || !W.open.size) { W.quiet = 0; return; } if (++W.quiet >= W.patience) { W.quiet = 0; W.patience *= 2; const g = clone(game); halt(); game = null; resumeGame(g); } }, 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) W.naps++; });
+/** How far the bot is with its choice, 0 to 1. The line under "is thinking" only shows once a choice takes longer than a second. */
+let mullSince = 0, mullAt = 0;
+function thinking(f) { mullAt = f ? Math.max(mullAt, f) : 0; if (!f) mullSince = performance.now(); const b = $('#mid .mull'); if (!b) return; b.classList.toggle('on', !!f && performance.now() - mullSince > 1000); b.firstChild.style.transform = `scaleX(${mullAt.toFixed(3)})`; }
 async function startWorker() {
-  if (W.w) W.w.terminate?.();
-  Crew.end(); const src = W.src = await (await fetch('worker.js')).text();
+  halt(); const src = W.src = await (await fetch('worker.js')).text();
   try {
     const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     await new Promise((ok, no) => { const t = setTimeout(ok, 400); w.onerror = (e) => { clearTimeout(t); no(e); }; });
-    w.onmessage = (e) => { const p = W.open.get(e.data.id); W.open.delete(e.data.id); if (p) (e.data.err ? p[1](new Error(e.data.err)) : p[0](e.data.r)); };
+    w.onmessage = (e) => { if (W.w !== w) return; W.quiet = 0; if (e.data.at !== undefined) return thinking(e.data.at); const p = W.open.get(e.data.id); W.open.delete(e.data.id); if (p) (e.data.err ? p[1](new Error(e.data.err)) : p[0](e.data.r)); };
     W.w = w; W.page = false;
   } catch (e) { // no background workers here: run on the page itself
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'worker.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
-    W.page = true; W.w = { postMessage: async (d) => { await wait(20); const a = await self.PBInPage(d); const p = W.open.get(a.id); W.open.delete(a.id); if (p) (a.err ? p[1](new Error(a.err)) : p[0](a.r)); }, terminate() {} };
+    W.page = true; W.w = { postMessage: async (d) => { await wait(20); const a = await self.PBInPage?.(d); if (!a) return; const p = W.open.get(a.id); W.open.delete(a.id); if (p) (a.err ? p[1](new Error(a.err)) : p[0](a.r)); }, terminate() {} };
   }
   W.dir = null; W.spec = undefined;
 }
-const ask = (d, tr = []) => new Promise((ok, no) => { const id = ++W.n; W.open.set(id, [ok, no]); W.w.postMessage({ ...d, id }, tr); });
+const ask = (d, tr = []) => new Promise((ok, no) => { if (!W.w) return; const id = ++W.n; W.open.set(id, [ok, no]); W.w.postMessage({ ...d, id }, tr); });
 const call = (m) => ask({ op: 'call', m });
 
 // ------------------------------------------------------------------------------------------ bot versions
@@ -347,7 +355,7 @@ async function loop() {
     V = await call({ op: 'view' }); if (game !== g) return;
     if (V.over !== null) { busy = false; draw(); return finish(); }
     if (V.who === 0) { busy = false; draw(); if (V.ask.l !== 'main') prompt(); return; }
-    draw(); sample(); await theirs(); const d = await Crew.decide({ base: baseFor(g), cfg: ver.think, game: moves() }); if (game !== g) return; if (d.tries) { think.n++; think.ms += d.ms; }
+    draw(); sample(); await theirs(); if (game !== g) return; const naps = W.naps; thinking(0); const d = await Crew.decide({ base: baseFor(g), cfg: ver.think, game: moves() }); if (game !== g) return; if (d.tries && naps === W.naps) { think.n++; think.ms += d.ms; }
     const at = g.ch.length, r = await call({ op: 'step', i: d.i }); g.ch.push(d.i); if (d.est !== undefined) g.est.push([at, V.turn, Math.round((d.est + 1) * 500) / 10]); keep(); await show(r.ev, 1); if (game !== g) return;
   }
 }
@@ -369,7 +377,7 @@ async function newGame(h, b, first) {
   savePrefs(); // from the first game on, a new bot waits for the Update button
   const v = entry(prefs.dir), keys = decksFor(v), pick = (k) => (keys.includes(k) ? k : keys[Math.floor(Math.random() * keys.length)]); h = pick(h); b = pick(b);
   if (!(await withLoad(`Loading ${BOT} ${v.v}`, (p) => loadBot(v, b, p)))) return;
-  busy = true; V = null; const seed = newSeed(), d = await call({ op: 'deal', h, b, seed }); let f = first === 'me' ? 0 : first === 'bot' ? 1 : null; openTable();
+  W.patience = 10; busy = true; V = null; const seed = newSeed(), d = await call({ op: 'deal', h, b, seed }); let f = first === 'me' ? 0 : first === 'bot' ? 1 : null; openTable();
   if (f === null) {
     await stage(`<span class="coins"><span class="coin">${d.coin ? 'Tails' : 'Heads'}</span></span><span class="cap">${d.coin ? `${esc(BOT)} won the coin flip.` : 'You won the coin flip.'}</span>`, 1300);
     if (d.coin) { f = d.pick; await stage(`<span class="cap">${esc(BOT)} chose to go ${f ? 'first' : 'second'}.</span>`, 1200); }
@@ -384,7 +392,7 @@ async function newGame(h, b, first) {
 }
 async function resumeGame(g) {
   const v = index.versions.find((x) => x.dir === g.dir); if (!v) return sheet({ title: 'That bot version is missing', sub: `This game was played against ${g.bot} ${g.v}.`, foot: [btn('Close', () => shut())] });
-  if (!(await withLoad('Opening your game', (p) => loadBot(v, g.b, p)))) return;
+  if (!(await withLoad('Opening your game', (p) => loadBot(v, g.b, p)))) { if (!$('#table').hidden) home(); return; }
   busy = true; openTable(); try { await call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); await call({ op: 'first', v: g.first }); V = await ask({ op: 'replay', list: g.ch }); game = g; window.Pics.warm(g.h, g.b); draw(); await loop(); } catch (e) { game = g; crash(e); } busy = false;
 }
 function openTable() { $('#home').hidden = true; $('#table').hidden = false; skeleton(); fit(); }
@@ -400,8 +408,8 @@ function finish(conceded) {
 }
 function showMenu() {
   const b = (t, f, c = '') => btn(t, f, 'wide ' + c), d = el('<div class="acts"></div>'); if (canFill()) d.append(b(document.fullscreenElement ? 'Leave full screen' : 'Full screen', () => { shut(); fillScreen(); }));
-  d.append(b('Game log', showLog), b(prefs.fast ? 'Bot moves: fast. Slow down' : 'Bot moves: normal. Speed up', () => { prefs.fast = !prefs.fast; savePrefs(); shut(); toast(prefs.fast ? 'Fast moves on.' : 'Normal speed.'); }), b('How to play here', () => sheet({ title: 'How to play here', body: HELP, onClose: resume })), b('Leave the table, keep the game', () => { shut(1); if (busy) W.dir = null; game = null; aim = null; busy = false; home(); }));
-  if (game) d.append(b('Concede this game', () => sheet({ title: 'Concede?', sub: 'It counts as a loss.', foot: [btn('Keep playing', () => shut(), 'line'), btn('Concede', () => { shut(1); if (busy) W.dir = null; const g = game; finish(true); if (g) V = null; }, 'go')], onClose: resume }), 'line'));
+  d.append(b('Game log', showLog), b(prefs.fast ? 'Bot moves: fast. Slow down' : 'Bot moves: normal. Speed up', () => { prefs.fast = !prefs.fast; savePrefs(); shut(); toast(prefs.fast ? 'Fast moves on.' : 'Normal speed.'); }), b('How to play here', () => sheet({ title: 'How to play here', body: HELP, onClose: resume })), b('Leave the table, keep the game', () => { shut(1); if (busy) halt(); game = null; aim = null; busy = false; home(); }));
+  if (game) d.append(b('Concede this game', () => sheet({ title: 'Concede?', sub: 'It counts as a loss.', foot: [btn('Keep playing', () => shut(), 'line'), btn('Concede', () => { shut(1); if (busy) halt(); const g = game; finish(true); if (g) V = null; }, 'go')], onClose: resume }), 'line'));
   sheet({ title: `${BOT} ${ver.v}`, sub: `${deckName(game?.h)} against ${deckName(game?.b)}`, body: d, onClose: resume });
 }
 const logList = (l) => `<ol class="log">${l.map(([p, t]) => `<li class="${p === 2 ? 't' : p ? 'b' : ''}">${esc(t)}</li>`).join('')}</ol>`;

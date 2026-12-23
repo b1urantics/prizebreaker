@@ -95,7 +95,7 @@ function midLine(say) {
   const m = $('#mid'); if (m.children.length !== 3) { m.innerHTML = '<span class="l"></span><div class="say"></div><span class="r"></span>'; } const [l, t, r] = m.children;
   const st = V.stadium ? `<button class="stad${free() && V.ask.opts.some((o) => o.k === 'stadium') ? ' can' : ''}"><small>Stadium</small>${esc(nm(V.stadium.c))}</button>` : ''; if (l._h !== st) { put(l, st); if (st) l.firstChild.onclick = () => readStadium(); }
   const f = V.flags, used = [f.energy ? 'Energy attached' : 'Energy not attached yet', f.supporter ? 'Supporter played' : null].filter(Boolean).join(', ');
-  put(t, say || (V.over !== null ? 'The game is over.' : V.turn === 0 ? 'Setting up' : myTurn() ? (plan ? plan.say() : aim ? aim.say : free() ? `Your turn<small>${used}</small>` : promptText()[1]) : `${esc(BOT)} is thinking…`));
+  put(t, say || (V.over !== null ? 'The game is over.' : V.turn === 0 ? 'Setting up' : myTurn() ? (plan ? plan.say() : aim ? aim.say : free() ? `Your turn<small>${used}</small>` : promptText()[1]) : `${esc(BOT)} is thinking…<i class="mull"><b></b></i>`));
   const key = [plan ? 'p' : aim ? 'a' + !!aim.stop + (aim.cancel || '') : 'e', V.turn > 0 && V.over === null, free(), free() && leftToDo().length > 0, say ? Math.random() : 0, plan ? plan.key() : ''].join('|'); if (r._k === key) return; r._k = key; r.innerHTML = '';
   if (plan) return r.append(...plan.buttons()); if (aim) { if (aim.stop) { const c = btn(aim.cancel || 'Cancel', () => aim.stop(), 'line'); c.id = 'cancel'; r.append(c); } return; }
   if (V.turn > 0 && V.over === null) { const e = el('<button id="end">End turn</button>'); e.disabled = !free(); if (free() && leftToDo().length) e.classList.add('quiet'); e.onclick = endTurn; r.append(e); }
