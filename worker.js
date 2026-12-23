@@ -85,7 +85,8 @@
         const c = new Uint8Array(d.cards); x.init(put(c), c.length); return true;
       }
       case 'net': { if (!d.buf) { x.net(d.which, x.take(0), 0); return true; } const b = new Uint8Array(d.buf); x.net(d.which, put(b), b.length); return true; }
-      case 'theirs': { const n = te.encode(d.deck), k = put(n), b = new Uint8Array(d.buf); x.theirs(k, n.length, put(b), b.length); return true; }
+      case 'theirs': { const at = [te.encode(d.deck), new Uint8Array(d.buf), new Uint8Array(d.vs || 0)].flatMap((y) => [put(y), y.length]); x.theirs(...at); return true; }
+      case 'vs': { const at = [te.encode(d.deck), new Uint8Array(d.buf)].flatMap((y) => [put(y), y.length]); x.vs(...at); return true; }
       case 'call': return call(d.m);
       case 'decide': return decide(d, beatOf(d.id));
       case 'peek': return peek(d);

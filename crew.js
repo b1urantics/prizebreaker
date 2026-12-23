@@ -17,7 +17,8 @@ const Crew = (() => {
   /** Between games: gets back helpers that were lost, unless this device was quicker without. True if there are new ones. */
   const again = async () => { if (!kit || team.length || use === false || W.page) return false; await hire(...kit); return team.length > 0; };
   const net = (buf) => Promise.all(team.map((h) => Promise.race([say(h, { op: 'net', which: 1, buf: buf ? buf.slice(0) : null }), wait(4000).then(() => { throw 0; })]).catch(() => { if (!h.dead) drop(h); })));
-  const theirs = (deck, buf) => Promise.all(team.map((h) => Promise.race([say(h, { op: 'theirs', deck, buf: buf.slice(0) }), wait(4000).then(() => { throw 0; })]).catch(() => { if (!h.dead) drop(h); })));
+  /** Something every helper needs too: another player, or a matchup's changes. A helper that can't take it is let go. */
+  const give = (d) => Promise.all(team.map((h) => Promise.race([say(h, { ...d, buf: d.buf.slice(0) }), wait(4000).then(() => { throw 0; })]).catch(() => { if (!h.dead) drop(h); })));
   // the same pieces and sums as in worker.js
   const pieces = (live, k0, n) => { const w = Math.max(1, Math.floor(8 / live.length)), a = []; for (let k = k0; k < k0 + n; k += w) for (let o = 0; o < live.length; o += 8) a.push({ k, o, n: Math.min(w, k0 + n - k), live: live.slice(o, o + 8), s: null }); return a; };
   const gather = (a, L, k0) => { let m = 0; for (let i = 0; i < a.length; i++) { if (!a[i].s) break; if (i + 1 === a.length || a[i + 1].k !== a[i].k) m = a[i].k + a[i].n - k0; } const s = Array(L).fill(0); for (const p of a) if (p.k + p.n - k0 <= m) p.s.forEach((x, j) => { s[p.o + j] += x; }); return { n: m, s }; };
@@ -67,5 +68,5 @@ const Crew = (() => {
     if (use === null && a.tries >= 100 && naps === W.naps) { seen.push([solo, a.ms / a.tries]); if (seen.length >= 31) { const m = (s) => { const l = seen.slice(20).filter((x) => x[0] === s).map((x) => x[1]).sort((x, y) => x - y); return l[l.length >> 1]; }; use = m(false) < m(true); if (!use) [...team].forEach(drop); } }
     return a;
   }
-  return { hire, again, net, theirs, decide, end, get team() { return team; }, get use() { return use; }, set use(v) { use = v; } };
+  return { hire, again, net, give, decide, end, get team() { return team; }, get use() { return use; }, set use(v) { use = v; } };
 })();

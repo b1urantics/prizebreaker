@@ -47,7 +47,7 @@ async function fileBytes(dir, name, size, onBytes) {
 const entry = (dir) => index.versions.find((v) => v.dir === dir) || index.versions.find((v) => v.v === index.latest);
 /** Loads a bot version's rules, cards and general player, then the player for its deck. */
 async function loadBot(v, deck, progress) {
-  const spec = v.players[deck] || null, want = [];
+  const spec = v.players[deck] || null, key = v.packs ? `${spec} ${deck}` : spec, want = [];
   if (W.dir !== v.dir) want.push(['engine.wasm', v.bytes['engine.wasm']], ['cards.json', v.bytes['cards.json']], [(v.players.base || 'base') + '.bin', v.bytes.net]);
   if (spec) want.push([spec + '.bin', v.bytes.net]);
   const total = want.reduce((a, x) => a + x[1], 0); let got = 0; const add = (n) => { got += n; progress?.(Math.min(1, got / total)); };
@@ -55,21 +55,27 @@ async function loadBot(v, deck, progress) {
   if (W.dir !== v.dir) {
     if (!W.w || W.dir) await startWorker();
     readCards(new TextDecoder().decode(f['cards.json'])); await ask({ op: 'boot', wasm: f['engine.wasm'].slice(0), cards: f['cards.json'].slice(0) }); await ask({ op: 'net', which: 0, buf: f[(v.players.base || 'base') + '.bin'].slice(0) });
-    W.dir = v.dir; W.spec = undefined; ver = v; Theirs.deck = Theirs.busy = Theirs.got = null; if (v.think.crew) await Crew.hire(W.src, f['engine.wasm'], f['cards.json'], f[(v.players.base || 'base') + '.bin']);
+    W.dir = v.dir; W.spec = undefined; ver = v; Theirs.clear(); if (v.think.crew) await Crew.hire(W.src, f['engine.wasm'], f['cards.json'], f[(v.players.base || 'base') + '.bin']);
   }
-  if (v.think.crew && await Crew.again()) { W.spec = undefined; Theirs.deck = null; }
-  if (W.spec !== spec) { await Promise.all([ask({ op: 'net', which: 1, buf: spec ? f[spec + '.bin'].slice(0) : null }), Crew.net(spec ? f[spec + '.bin'] : null)]); W.spec = spec; }
+  if (v.think.crew && await Crew.again()) { W.spec = undefined; Theirs.clear(); }
+  if (W.spec !== key) { if (v.packs) Theirs.clear(); await Promise.all([ask({ op: 'net', which: 1, buf: spec ? f[spec + '.bin'].slice(0) : null }), Crew.net(spec ? f[spec + '.bin'] : null)]); W.spec = key; }
 }
-// From 1.5 on the bot expects the other side to play its deck well, so its tries use the player trained for the deck it seems to face. It goes by the cards it has
-// seen, never by the deck you picked. That player is fetched once the guess is likely; until then, or with no connection, the general player stands in.
-const Theirs = { deck: null, busy: null, got: null, no: new Map() };
+// From 1.5 on the bot expects the other side to play its deck well, so its tries use the player trained for the deck it seems to face. From 1.6 on there are also
+// players that practised a single matchup: small files with what that changed, one per pair of decks, for both sides. The bot goes by the cards it has seen, never by
+// the deck you picked. Files are fetched once the guess is likely; until then, or with no connection, the deck's own player and the general one stand in.
+const Theirs = { deck: null, met: new Set(), busy: new Map(), no: new Map(), clear() { this.deck = null; this.met.clear(); this.busy.clear(); } };
+const pairOf = (v, a, b) => v.packs?.[[a, b].sort().join('__')], way = (buf, second) => { const k = new DataView(buf).getUint32(4, true), b = second ? buf.slice(8 + k) : buf.slice(8, 8 + k); return b.byteLength ? b : null; };
 async function theirs() {
-  if (!ver.think.own) return; const { deck } = await call({ op: 'lean' }), v = ver, file = deck && v.players[deck]; if (!file || Theirs.deck === deck || Date.now() < (Theirs.no.get(file) || 0)) return;
-  const first = Theirs.busy !== file; if (first) { Theirs.busy = file; Theirs.got = null; fileBytes(v.dir, file + '.bin', v.bytes.net).then((b) => { if (Theirs.busy === file) Theirs.got = b; }).catch(() => { Theirs.no.set(file, Date.now() + 20000); if (Theirs.busy === file) Theirs.busy = null; }); }
-  for (let i = 0; first && i < 30 && Theirs.busy === file && !Theirs.got; i++) await wait(20); // waits 0.6 seconds at most, once; a slow download finishes while the game goes on
-  const b = Theirs.busy === file && Theirs.got; if (!b || ver !== v) return; Theirs.busy = Theirs.got = null;
-  await Promise.all([ask({ op: 'theirs', deck, buf: b.slice(0) }), Crew.theirs(deck, b)]); Theirs.deck = deck;
+  if (!ver.think.own) return; const { deck, meets } = await call({ op: 'lean' }), v = ver, me = game?.b, fresh = [];
+  const get = (f) => { if (!f) return { bad: true }; if (Date.now() < (Theirs.no.get(f[0]) || 0)) return { bad: true }; let x = Theirs.busy.get(f[0]);
+    if (!x) { x = { got: null }; Theirs.busy.set(f[0], x); fresh.push(x); fileBytes(v.dir, f[0] + '.bin', f[1]).then((b) => { x.got = b; }).catch(() => { x.bad = true; Theirs.no.set(f[0], Date.now() + 20000); Theirs.busy.delete(f[0]); }); } return x; };
+  const mine = meets && !Theirs.met.has(meets) && pairOf(v, me, meets) ? get(pairOf(v, me, meets)) : null, net = deck && v.players[deck] && Theirs.deck !== deck ? get([v.players[deck], v.bytes.net]) : null, pair = net && get(pairOf(v, me, deck));
+  for (let i = 0; i < 30 && fresh.some((x) => !x.got && !x.bad); i++) await wait(20); // waits 0.6 seconds at most, once a file; a slow download finishes while the game goes on
+  if (ver !== v || game?.b !== me) return;
+  if (mine?.got) { const b = way(mine.got, me > meets); Theirs.met.add(meets); if (b) await both({ op: 'vs', deck: meets, buf: b }); }
+  if (net?.got && (pair.got || pair.bad)) { await both({ op: 'theirs', deck, buf: net.got, vs: pair.got ? way(pair.got, deck > me) : null }); Theirs.deck = deck; Theirs.busy.delete(v.players[deck]); }
 }
+const both = (d) => Promise.all([ask({ ...d, buf: d.buf.slice(0) }), Crew.give(d)]);
 function readCards(t) { const j = JSON.parse(t); decks = j.decks; cards = Object.keys(j.cards).sort().map((id) => ({ id, ...j.cards[id] })); cards.forEach((c, i) => { c.i = i; }); window.Pics?.use(cards); }
 
 // ------------------------------------------------------------------------------------------ card faces

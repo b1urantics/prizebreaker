@@ -8,7 +8,7 @@ const DECKS = {
   excadrill: ['Mega Excadrill ex', '5th in Las Vegas, December 2026'], festival: ['Festival Lead', 'Las Vegas, December 2026'], festival_a: ['Festival Lead (list 2)', 'With Rabsca'], festival_b: ['Festival Lead (list 3)', 'With Rabsca'],
   garchomp: ['Cynthia’s Garchomp ex', 'With Roserade and Spiritomb'], greninja: ['Mega Greninja ex', 'With Mega Starmie ex'], honchkrow: ['Team Rocket’s Honchkrow', 'With Porygon2 and Articuno'], hydrapple: ['Hydrapple ex', '16th in Las Vegas, December 2026'],
   lopunny: ['Mega Lopunny ex', 'With Dusknoir'], lopunny_dudunsparce: ['Mega Lopunny ex (list 2)', 'With Dudunsparce, no Dusknoir', '1.5'], lucario: ['Mega Lucario ex', 'With Hariyama and Solrock'], rayquaza: ['Mega Rayquaza ex', 'With Mega Kangaskhan ex'], sharpedo: ['Mega Sharpedo ex', 'With Toxtricity and Pecharunt ex'],
-  slowking: ['Slowking', '6th in Las Vegas, December 2026'], talonflame: ['Talonflame ex', 'With Dusknoir and Mega Kangaskhan ex'], typhlosion: ['Ethan’s Typhlosion', 'With Victini'], venusaur: ['Mega Venusaur ex', 'With Teal Mask Ogerpon ex'], zoroark: ['N’s Zoroark ex', 'With N’s Zekrom'],
+  slowking: ['Slowking', 'Las Vegas, December 2026'], talonflame: ['Talonflame ex', 'With Dusknoir and Mega Kangaskhan ex'], typhlosion: ['Ethan’s Typhlosion', 'With Victini'], venusaur: ['Mega Venusaur ex', 'With Teal Mask Ogerpon ex'], zoroark: ['N’s Zoroark ex', 'With N’s Zekrom'],
 };
 const deckName = (k) => (DECKS[k] ? DECKS[k][0] : String(k).replace(/_/g, ' '));
 
@@ -41,7 +41,7 @@ const ASK = {
   'Strange Timepiece': () => [null, 'Devolve which of your Pokémon?'], 'Rocket Mirror': () => [null, 'Move all damage from which Benched Pokémon to their Active Pokémon?'], 'Gemstone Mimicry': () => [null, 'Choose an attack to copy.'], 'Charging Up': () => [null, 'Choose a Basic Energy from your discard pile to attach.'],
   'Seek Inspiration: choose attack': () => ['Seek Inspiration', 'Choose the attack to use.'], 'Night Joker': () => [null, 'Choose an attack to copy.'], 'Metal Maker': (n) => [null, 'Attach a Metal Energy to which Pokémon?'],
   'Aura Jab': () => [null, 'Attach a Fighting Energy from the discard pile to which Benched Pokémon?'], 'Sinister Surge': () => [null, 'Attach a Darkness Energy from your deck to which Pokémon?'], "Janine's Secret Art": () => [null, 'Attach a Darkness Energy from your deck to which Pokémon?'],
-  Salvatore: (n) => [null, n ? 'Evolve which Pokémon?' : 'Choose the Evolution card.'], 'Teleportation Burst': () => [null, 'Switch with a Benched Pokémon, or stay.'],
+  Surfer: () => [null, 'Switch with which Benched Pokémon?'], Salvatore: (n) => [null, n ? 'Evolve which Pokémon?' : 'Choose the Evolution card.'], 'Teleportation Burst': () => [null, 'Switch with a Benched Pokémon, or stay.'],
 };
 // Choosing several cards at once: what to do, by the engine's name for the choice. (how many)
 const MANY = {
