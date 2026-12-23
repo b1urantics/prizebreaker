@@ -1,6 +1,6 @@
 {
  "name": "Prizebreaker",
- "latest": "1.6",
+ "latest": "1.7",
  "versions": [
   {
    "v": "1.0",
@@ -821,6 +821,694 @@
     "slowking__zoroark": [
      "bots/v1.6/vs/slowking__zoroark",
      1434574
+    ]
+   }
+  },
+  {
+   "v": "1.7",
+   "dir": "bots/v1.7",
+   "date": "2026-12-23",
+   "changed": "Its special players for single matchups are better and there are more of them: 22 of its decks have some now, up from 15. In the most common matchups they also practiced against the other deck's own special player, not only the plain one. Its decks and main players are the same as in 1.6.",
+   "measured": [
+    "Won 54.2% of 2,000 games against 1.6 with decks as often as people really bring them (probably between 52.5% and 56.0%). With every deck equally often the gain is small: 51.9% of 1,600.",
+    "With the decks that have no special player it plays as 1.6 did.",
+    "The first time it meets a matchup it fetches about 1 MB more. With no connection it plays on without it.",
+    "Not tested against a strong person."
+   ],
+   "players": {
+    "alakazam": "bots/v1.2/alakazam_g",
+    "alakazam_dusknoir": "bots/v1.5/alakazam_dusknoir",
+    "alakazam_g": "bots/v1.6/alakazam_g",
+    "base": "bots/v1.0/base",
+    "basic_box": "bots/v1.4/basic_box",
+    "beedrill": "bots/v1.3/beedrill",
+    "crustle": "bots/v1.5/crustle",
+    "dhelmise": "bots/v1.5/dhelmise",
+    "dragapult": "bots/v1.3/dragapult",
+    "dragapult_blaziken": "bots/v1.5/dragapult_blaziken",
+    "dragapult_dusknoir": "bots/v1.5/dragapult_dusknoir",
+    "dragapult_g": "bots/v1.2/dragapult_g",
+    "dudunsparce": "bots/v1.5/dudunsparce",
+    "excadrill": "bots/v1.5/excadrill",
+    "festival": "bots/v1.2/festival",
+    "festival_a": "bots/v1.5/festival_a",
+    "festival_b": "bots/v1.2/festival",
+    "garchomp": "bots/v1.6/garchomp",
+    "greninja": "bots/v1.2/greninja",
+    "greninja_ex": "bots/v1.4/greninja_ex",
+    "honchkrow": "bots/v1.5/honchkrow",
+    "hydrapple": "bots/v1.4/hydrapple",
+    "lopunny": "bots/v1.5/lopunny",
+    "lopunny_dudunsparce": "bots/v1.6/lopunny_dudunsparce",
+    "lucario": "bots/v1.5/lucario",
+    "lucario_dudunsparce": "bots/v1.5/lucario_dudunsparce",
+    "rayquaza": "bots/v1.5/rayquaza",
+    "rocket_mewtwo": "bots/v1.5/rocket_mewtwo",
+    "sharpedo": "bots/v1.5/sharpedo",
+    "slowking": "bots/v1.6/slowking",
+    "talonflame": "bots/v1.6/talonflame",
+    "typhlosion": "bots/v1.5/typhlosion",
+    "venusaur": "bots/v1.3/venusaur",
+    "zoroark": "bots/v1.4/zoroark"
+   },
+   "bytes": {
+    "engine.wasm": 929721,
+    "cards.json": 142403,
+    "net": 4240322
+   },
+   "think": {
+    "sims": 256,
+    "top": 30,
+    "turns": 2,
+    "tau": 0.01,
+    "minp": 0,
+    "cap": 1000000000,
+    "flat": 1,
+    "pz": 0.02,
+    "spd": 0.01,
+    "win": 3,
+    "ws": 200,
+    "crew": 1,
+    "own": 1,
+    "bk": 3,
+    "os": 1
+   },
+   "packs": {
+    "alakazam__crustle": [
+     "bots/v1.6/vs/alakazam__crustle",
+     141935
+    ],
+    "alakazam__dhelmise": [
+     "bots/v1.7/vs/alakazam__dhelmise",
+     663695
+    ],
+    "alakazam__dragapult_blaziken": [
+     "bots/v1.7/vs/alakazam__dragapult_blaziken",
+     659095
+    ],
+    "alakazam__dudunsparce": [
+     "bots/v1.6/vs/alakazam_g__dudunsparce",
+     630287
+    ],
+    "alakazam__excadrill": [
+     "bots/v1.7/vs/alakazam__excadrill",
+     544623
+    ],
+    "alakazam__festival_a": [
+     "bots/v1.7/vs/alakazam__festival_a",
+     647975
+    ],
+    "alakazam__rayquaza": [
+     "bots/v1.7/vs/alakazam__rayquaza",
+     576191
+    ],
+    "alakazam__slowking": [
+     "bots/v1.6/vs/alakazam__slowking",
+     731535
+    ],
+    "alakazam_g__alakazam_g": [
+     "bots/v1.7/vs/alakazam_g__alakazam_g",
+     557335
+    ],
+    "alakazam_g__basic_box": [
+     "bots/v1.7/vs/alakazam_g__basic_box",
+     1116646
+    ],
+    "alakazam_g__crustle": [
+     "bots/v1.7/vs/alakazam_g__crustle",
+     717494
+    ],
+    "alakazam_g__dhelmise": [
+     "bots/v1.7/vs/alakazam_g__dhelmise",
+     1205462
+    ],
+    "alakazam_g__dragapult": [
+     "bots/v1.7/vs/alakazam_g__dragapult",
+     1101462
+    ],
+    "alakazam_g__dragapult_blaziken": [
+     "bots/v1.7/vs/alakazam_g__dragapult_blaziken",
+     1284334
+    ],
+    "alakazam_g__dragapult_g": [
+     "bots/v1.7/vs/alakazam_g__dragapult_g",
+     606487
+    ],
+    "alakazam_g__dudunsparce": [
+     "bots/v1.7/vs/alakazam_g__dudunsparce",
+     1236766
+    ],
+    "alakazam_g__excadrill": [
+     "bots/v1.7/vs/alakazam_g__excadrill",
+     1128414
+    ],
+    "alakazam_g__festival": [
+     "bots/v1.7/vs/alakazam_g__festival",
+     540191
+    ],
+    "alakazam_g__festival_a": [
+     "bots/v1.7/vs/alakazam_g__festival_a",
+     1188158
+    ],
+    "alakazam_g__festival_b": [
+     "bots/v1.7/vs/alakazam_g__festival_b",
+     540191
+    ],
+    "alakazam_g__hydrapple": [
+     "bots/v1.7/vs/alakazam_g__hydrapple",
+     1108622
+    ],
+    "alakazam_g__lopunny_dudunsparce": [
+     "bots/v1.7/vs/alakazam_g__lopunny_dudunsparce",
+     1167950
+    ],
+    "alakazam_g__rayquaza": [
+     "bots/v1.7/vs/alakazam_g__rayquaza",
+     1128822
+    ],
+    "alakazam_g__slowking": [
+     "bots/v1.7/vs/alakazam_g__slowking",
+     1262870
+    ],
+    "alakazam_g__zoroark": [
+     "bots/v1.7/vs/alakazam_g__zoroark",
+     1116902
+    ],
+    "basic_box__basic_box": [
+     "bots/v1.7/vs/basic_box__basic_box",
+     661759
+    ],
+    "basic_box__crustle": [
+     "bots/v1.7/vs/basic_box__crustle",
+     1185918
+    ],
+    "basic_box__dhelmise": [
+     "bots/v1.7/vs/basic_box__dhelmise",
+     1227246
+    ],
+    "basic_box__dragapult": [
+     "bots/v1.7/vs/basic_box__dragapult",
+     1050278
+    ],
+    "basic_box__dragapult_blaziken": [
+     "bots/v1.6/vs/basic_box__dragapult_blaziken",
+     1370046
+    ],
+    "basic_box__dragapult_dusknoir": [
+     "bots/v1.6/vs/basic_box__dragapult_dusknoir",
+     1322182
+    ],
+    "basic_box__dudunsparce": [
+     "bots/v1.7/vs/basic_box__dudunsparce",
+     1187478
+    ],
+    "basic_box__excadrill": [
+     "bots/v1.7/vs/basic_box__excadrill",
+     1075462
+    ],
+    "basic_box__festival": [
+     "bots/v1.6/vs/basic_box__festival_b",
+     683943
+    ],
+    "basic_box__festival_a": [
+     "bots/v1.6/vs/basic_box__festival_a",
+     1349334
+    ],
+    "basic_box__festival_b": [
+     "bots/v1.6/vs/basic_box__festival_b",
+     683943
+    ],
+    "basic_box__garchomp": [
+     "bots/v1.7/vs/basic_box__garchomp",
+     1220406
+    ],
+    "basic_box__honchkrow": [
+     "bots/v1.7/vs/basic_box__honchkrow",
+     1194062
+    ],
+    "basic_box__hydrapple": [
+     "bots/v1.7/vs/basic_box__hydrapple",
+     1151702
+    ],
+    "basic_box__lucario": [
+     "bots/v1.7/vs/basic_box__lucario",
+     1322806
+    ],
+    "basic_box__rayquaza": [
+     "bots/v1.7/vs/basic_box__rayquaza",
+     1138974
+    ],
+    "basic_box__sharpedo": [
+     "bots/v1.7/vs/basic_box__sharpedo",
+     1237958
+    ],
+    "basic_box__slowking": [
+     "bots/v1.7/vs/basic_box__slowking",
+     1241518
+    ],
+    "basic_box__talonflame": [
+     "bots/v1.7/vs/basic_box__talonflame",
+     900086
+    ],
+    "basic_box__zoroark": [
+     "bots/v1.7/vs/basic_box__zoroark",
+     1153998
+    ],
+    "crustle__crustle": [
+     "bots/v1.7/vs/crustle__crustle",
+     690247
+    ],
+    "crustle__dhelmise": [
+     "bots/v1.7/vs/crustle__dhelmise",
+     1257894
+    ],
+    "crustle__dragapult": [
+     "bots/v1.7/vs/crustle__dragapult",
+     1146574
+    ],
+    "crustle__dragapult_blaziken": [
+     "bots/v1.7/vs/crustle__dragapult_blaziken",
+     1311614
+    ],
+    "crustle__dragapult_dusknoir": [
+     "bots/v1.7/vs/crustle__dragapult_dusknoir",
+     1330478
+    ],
+    "crustle__dragapult_g": [
+     "bots/v1.6/vs/crustle__dragapult_g",
+     568903
+    ],
+    "crustle__dudunsparce": [
+     "bots/v1.6/vs/crustle__dudunsparce",
+     1229398
+    ],
+    "crustle__excadrill": [
+     "bots/v1.6/vs/crustle__excadrill",
+     1252502
+    ],
+    "crustle__festival": [
+     "bots/v1.7/vs/crustle__festival",
+     572303
+    ],
+    "crustle__festival_a": [
+     "bots/v1.7/vs/crustle__festival_a",
+     1282510
+    ],
+    "crustle__festival_b": [
+     "bots/v1.7/vs/crustle__festival_b",
+     572303
+    ],
+    "crustle__hydrapple": [
+     "bots/v1.6/vs/crustle__hydrapple",
+     1288950
+    ],
+    "crustle__rayquaza": [
+     "bots/v1.7/vs/crustle__rayquaza",
+     1306238
+    ],
+    "crustle__slowking": [
+     "bots/v1.6/vs/crustle__slowking",
+     1207702
+    ],
+    "crustle__zoroark": [
+     "bots/v1.7/vs/crustle__zoroark",
+     1131238
+    ],
+    "dhelmise__dhelmise": [
+     "bots/v1.7/vs/dhelmise__dhelmise",
+     692087
+    ],
+    "dhelmise__dragapult": [
+     "bots/v1.7/vs/dhelmise__dragapult",
+     1203206
+    ],
+    "dhelmise__dragapult_blaziken": [
+     "bots/v1.7/vs/dhelmise__dragapult_blaziken",
+     1399950
+    ],
+    "dhelmise__dragapult_g": [
+     "bots/v1.7/vs/dhelmise__dragapult_g",
+     724903
+    ],
+    "dhelmise__dudunsparce": [
+     "bots/v1.7/vs/dhelmise__dudunsparce",
+     1383222
+    ],
+    "dhelmise__excadrill": [
+     "bots/v1.7/vs/dhelmise__excadrill",
+     1231246
+    ],
+    "dhelmise__hydrapple": [
+     "bots/v1.6/vs/dhelmise__hydrapple",
+     1372054
+    ],
+    "dhelmise__rayquaza": [
+     "bots/v1.7/vs/dhelmise__rayquaza",
+     624127
+    ],
+    "dhelmise__slowking": [
+     "bots/v1.6/vs/dhelmise__slowking",
+     1418214
+    ],
+    "dhelmise__zoroark": [
+     "bots/v1.6/vs/dhelmise__zoroark",
+     1369694
+    ],
+    "dragapult__dragapult": [
+     "bots/v1.7/vs/dragapult__dragapult",
+     667951
+    ],
+    "dragapult__dragapult_blaziken": [
+     "bots/v1.7/vs/dragapult__dragapult_blaziken",
+     1181438
+    ],
+    "dragapult__dragapult_dusknoir": [
+     "bots/v1.7/vs/dragapult__dragapult_dusknoir",
+     1181894
+    ],
+    "dragapult__dudunsparce": [
+     "bots/v1.7/vs/dragapult__dudunsparce",
+     1182382
+    ],
+    "dragapult__excadrill": [
+     "bots/v1.7/vs/dragapult__excadrill",
+     1047294
+    ],
+    "dragapult__festival_a": [
+     "bots/v1.7/vs/dragapult__festival_a",
+     1158934
+    ],
+    "dragapult__greninja_ex": [
+     "bots/v1.6/vs/dragapult__greninja_ex",
+     141935
+    ],
+    "dragapult__honchkrow": [
+     "bots/v1.7/vs/dragapult__honchkrow",
+     1075942
+    ],
+    "dragapult__hydrapple": [
+     "bots/v1.7/vs/dragapult__hydrapple",
+     1108846
+    ],
+    "dragapult__lucario": [
+     "bots/v1.7/vs/dragapult__lucario",
+     1254350
+    ],
+    "dragapult__rayquaza": [
+     "bots/v1.7/vs/dragapult__rayquaza",
+     1138118
+    ],
+    "dragapult__sharpedo": [
+     "bots/v1.7/vs/dragapult__sharpedo",
+     1247086
+    ],
+    "dragapult__slowking": [
+     "bots/v1.7/vs/dragapult__slowking",
+     1223310
+    ],
+    "dragapult__talonflame": [
+     "bots/v1.7/vs/dragapult__talonflame",
+     863998
+    ],
+    "dragapult__zoroark": [
+     "bots/v1.7/vs/dragapult__zoroark",
+     1133974
+    ],
+    "dragapult_blaziken__dragapult_blaziken": [
+     "bots/v1.7/vs/dragapult_blaziken__dragapult_blaziken",
+     691887
+    ],
+    "dragapult_blaziken__dragapult_dusknoir": [
+     "bots/v1.7/vs/dragapult_blaziken__dragapult_dusknoir",
+     1363118
+    ],
+    "dragapult_blaziken__dragapult_g": [
+     "bots/v1.6/vs/dragapult_blaziken__dragapult_g",
+     708935
+    ],
+    "dragapult_blaziken__dudunsparce": [
+     "bots/v1.6/vs/dragapult_blaziken__dudunsparce",
+     1380102
+    ],
+    "dragapult_blaziken__excadrill": [
+     "bots/v1.7/vs/dragapult_blaziken__excadrill",
+     1175758
+    ],
+    "dragapult_blaziken__festival": [
+     "bots/v1.7/vs/dragapult_blaziken__festival",
+     632375
+    ],
+    "dragapult_blaziken__festival_a": [
+     "bots/v1.7/vs/dragapult_blaziken__festival_a",
+     1272502
+    ],
+    "dragapult_blaziken__festival_b": [
+     "bots/v1.7/vs/dragapult_blaziken__festival_b",
+     632375
+    ],
+    "dragapult_blaziken__hydrapple": [
+     "bots/v1.6/vs/dragapult_blaziken__hydrapple",
+     1371926
+    ],
+    "dragapult_blaziken__rayquaza": [
+     "bots/v1.7/vs/dragapult_blaziken__rayquaza",
+     1289110
+    ],
+    "dragapult_blaziken__slowking": [
+     "bots/v1.6/vs/dragapult_blaziken__slowking",
+     1453566
+    ],
+    "dragapult_blaziken__talonflame": [
+     "bots/v1.7/vs/dragapult_blaziken__talonflame",
+     914326
+    ],
+    "dragapult_blaziken__zoroark": [
+     "bots/v1.6/vs/dragapult_blaziken__zoroark",
+     1367966
+    ],
+    "dragapult_dusknoir__dragapult_dusknoir": [
+     "bots/v1.7/vs/dragapult_dusknoir__dragapult_dusknoir",
+     665127
+    ],
+    "dragapult_dusknoir__dragapult_g": [
+     "bots/v1.7/vs/dragapult_dusknoir__dragapult_g",
+     609935
+    ],
+    "dragapult_dusknoir__dudunsparce": [
+     "bots/v1.7/vs/dragapult_dusknoir__dudunsparce",
+     1219022
+    ],
+    "dragapult_dusknoir__excadrill": [
+     "bots/v1.7/vs/dragapult_dusknoir__excadrill",
+     1204942
+    ],
+    "dragapult_dusknoir__hydrapple": [
+     "bots/v1.6/vs/dragapult_dusknoir__hydrapple",
+     1318230
+    ],
+    "dragapult_dusknoir__slowking": [
+     "bots/v1.6/vs/dragapult_dusknoir__slowking",
+     1413046
+    ],
+    "dragapult_dusknoir__zoroark": [
+     "bots/v1.7/vs/dragapult_dusknoir__zoroark",
+     1332054
+    ],
+    "dragapult_g__excadrill": [
+     "bots/v1.6/vs/dragapult_g__excadrill",
+     570343
+    ],
+    "dragapult_g__festival_a": [
+     "bots/v1.7/vs/dragapult_g__festival_a",
+     691135
+    ],
+    "dragapult_g__hydrapple": [
+     "bots/v1.6/vs/dragapult_g__hydrapple",
+     678391
+    ],
+    "dragapult_g__rayquaza": [
+     "bots/v1.7/vs/dragapult_g__rayquaza",
+     651759
+    ],
+    "dragapult_g__slowking": [
+     "bots/v1.6/vs/dragapult_g__slowking",
+     770919
+    ],
+    "dudunsparce__dudunsparce": [
+     "bots/v1.7/vs/dudunsparce__dudunsparce",
+     656487
+    ],
+    "dudunsparce__excadrill": [
+     "bots/v1.6/vs/dudunsparce__excadrill",
+     1207678
+    ],
+    "dudunsparce__festival": [
+     "bots/v1.7/vs/dudunsparce__festival",
+     642335
+    ],
+    "dudunsparce__festival_a": [
+     "bots/v1.7/vs/dudunsparce__festival_a",
+     1333462
+    ],
+    "dudunsparce__festival_b": [
+     "bots/v1.7/vs/dudunsparce__festival_b",
+     642335
+    ],
+    "dudunsparce__hydrapple": [
+     "bots/v1.6/vs/dudunsparce__hydrapple",
+     1326374
+    ],
+    "dudunsparce__rayquaza": [
+     "bots/v1.7/vs/dudunsparce__rayquaza",
+     1292878
+    ],
+    "dudunsparce__slowking": [
+     "bots/v1.6/vs/dudunsparce__slowking",
+     1427614
+    ],
+    "dudunsparce__talonflame": [
+     "bots/v1.7/vs/dudunsparce__talonflame",
+     876550
+    ],
+    "dudunsparce__zoroark": [
+     "bots/v1.7/vs/dudunsparce__zoroark",
+     1167854
+    ],
+    "excadrill__excadrill": [
+     "bots/v1.7/vs/excadrill__excadrill",
+     547575
+    ],
+    "excadrill__festival": [
+     "bots/v1.7/vs/excadrill__festival",
+     537815
+    ],
+    "excadrill__festival_a": [
+     "bots/v1.7/vs/excadrill__festival_a",
+     1199526
+    ],
+    "excadrill__festival_b": [
+     "bots/v1.7/vs/excadrill__festival_b",
+     537815
+    ],
+    "excadrill__hydrapple": [
+     "bots/v1.7/vs/excadrill__hydrapple",
+     1043646
+    ],
+    "excadrill__rayquaza": [
+     "bots/v1.7/vs/excadrill__rayquaza",
+     1121270
+    ],
+    "excadrill__slowking": [
+     "bots/v1.7/vs/excadrill__slowking",
+     1178390
+    ],
+    "excadrill__zoroark": [
+     "bots/v1.7/vs/excadrill__zoroark",
+     1096302
+    ],
+    "festival__hydrapple": [
+     "bots/v1.6/vs/festival_b__hydrapple",
+     643623
+    ],
+    "festival__rayquaza": [
+     "bots/v1.7/vs/festival__rayquaza",
+     593727
+    ],
+    "festival__slowking": [
+     "bots/v1.6/vs/festival_b__slowking",
+     750759
+    ],
+    "festival__zoroark": [
+     "bots/v1.6/vs/festival__zoroark",
+     668303
+    ],
+    "festival_a__festival_a": [
+     "bots/v1.7/vs/festival_a__festival_a",
+     669839
+    ],
+    "festival_a__hydrapple": [
+     "bots/v1.6/vs/festival_a__hydrapple",
+     1329382
+    ],
+    "festival_a__rayquaza": [
+     "bots/v1.7/vs/festival_a__rayquaza",
+     1247910
+    ],
+    "festival_a__slowking": [
+     "bots/v1.6/vs/festival_a__slowking",
+     1465990
+    ],
+    "festival_a__zoroark": [
+     "bots/v1.6/vs/festival_a__zoroark",
+     1359958
+    ],
+    "festival_b__hydrapple": [
+     "bots/v1.6/vs/festival_b__hydrapple",
+     643623
+    ],
+    "festival_b__rayquaza": [
+     "bots/v1.7/vs/festival_b__rayquaza",
+     593727
+    ],
+    "festival_b__slowking": [
+     "bots/v1.6/vs/festival_b__slowking",
+     750759
+    ],
+    "festival_b__zoroark": [
+     "bots/v1.6/vs/festival__zoroark",
+     668303
+    ],
+    "honchkrow__zoroark": [
+     "bots/v1.7/vs/honchkrow__zoroark",
+     1205918
+    ],
+    "hydrapple__hydrapple": [
+     "bots/v1.7/vs/hydrapple__hydrapple",
+     634751
+    ],
+    "hydrapple__rayquaza": [
+     "bots/v1.6/vs/hydrapple__rayquaza",
+     1245838
+    ],
+    "hydrapple__slowking": [
+     "bots/v1.7/vs/hydrapple__slowking",
+     1211870
+    ],
+    "hydrapple__zoroark": [
+     "bots/v1.7/vs/hydrapple__zoroark",
+     1197534
+    ],
+    "rayquaza__rayquaza": [
+     "bots/v1.7/vs/rayquaza__rayquaza",
+     565775
+    ],
+    "rayquaza__slowking": [
+     "bots/v1.7/vs/rayquaza__slowking",
+     1142982
+    ],
+    "rayquaza__zoroark": [
+     "bots/v1.7/vs/rayquaza__zoroark",
+     1224822
+    ],
+    "slowking__slowking": [
+     "bots/v1.7/vs/slowking__slowking",
+     724335
+    ],
+    "slowking__talonflame": [
+     "bots/v1.7/vs/slowking__talonflame",
+     1249678
+    ],
+    "slowking__typhlosion": [
+     "bots/v1.7/vs/slowking__typhlosion",
+     1440982
+    ],
+    "slowking__zoroark": [
+     "bots/v1.7/vs/slowking__zoroark",
+     1277718
+    ],
+    "zoroark__zoroark": [
+     "bots/v1.7/vs/zoroark__zoroark",
+     680783
     ]
    }
   }
