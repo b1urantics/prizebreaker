@@ -373,24 +373,29 @@ function crash(e) {
 const newSeed = () => { const a = new BigUint64Array(1); crypto.getRandomValues(a); return String(a[0]); };
 async function withLoad(title, f) { const p = el('<progress max="1" value="0"></progress>'); sheet({ title, sub: 'Game files are saved on this device. Card images load separately in the background.', body: [p], close: false }); try { await f((x) => { p.value = x; }); shut(1); return true; } catch (e) { sheet({ title: 'That didn’t load', sub: String(e.message || e), body: '<p>Check the connection and try again.</p>', foot: [btn('Close', () => shut())] }); return false; } }
 /** The first lines of a game's log: decks, who goes first, mulligans. */
-function dealt(h, b, v, d, how, f, r) { // from 1.4 on the hands are drawn after the coin choice, and only the difference in restarts gives extra cards, after setup
-  game.log.push([2, `${deckName(h)} (you) against ${deckName(b)} (${BOT} ${v})`], [2, how === 'flip' ? `${d.coin ? BOT : 'You'} won the coin flip. ${f ? BOT + ' goes' : 'You go'} first.` : `${f ? BOT + ' goes' : 'You go'} first.`]);
+function dealt(h, b, v, d, how, f, r, m) { // from 1.4 on the hands are drawn after the coin choice, and only the difference in restarts gives extra cards, after setup
+  game.log.push([2, `${deckName(h)} (you) against ${deckName(b)} (${BOT} ${v})${m ? `, game ${m.n} of a match` : ''}`], [2, m && m.by !== null ? `${m.by ? BOT : 'You'} lost the last game, so ${m.by ? 'it' : 'you'} chose. ${f ? BOT + ' goes' : 'You go'} first.` : how === 'flip' ? `${d.coin ? BOT : 'You'} won the coin flip. ${f ? BOT + ' goes' : 'You go'} first.` : `${f ? BOT + ' goes' : 'You go'} first.`]);
   (r.mull || d.mull).forEach((m, p) => m.forEach((hand) => game.log.push([p, `${who(p)} had no Basic Pokémon and shuffled back: ${listed(hand.map(nm))}.${r.mull ? '' : ` ${p ? 'You drew' : BOT + ' drew'} 1 extra card.`}`])));
   game.log.push(...lines(r.ev || [], 2));
 }
 const lastLine = (res, how) => [2, `${res === 'W' ? 'You won' : res === 'L' ? BOT + ' won' : 'Draw'}: ${HOW[how].toLowerCase()}.`];
-async function newGame(h, b, first) {
+/** `m` is there for a game of a match (match.js): its decks and version are fixed, and `by` says who chooses who goes first. */
+async function newGame(h, b, first, m) {
   savePrefs(); // from the first game on, a new bot waits for the Update button
-  const v = entry(prefs.dir), keys = decksFor(v), pick = (k) => (keys.includes(k) ? k : keys[Math.floor(Math.random() * keys.length)]); h = pick(h); b = pick(b);
-  if (!(await withLoad(`Loading ${BOT} ${v.v}`, (p) => loadBot(v, b, p)))) return;
-  W.patience = 10; busy = true; V = null; const seed = newSeed(), d = await call({ op: 'deal', h, b, seed }); let f = first === 'me' ? 0 : first === 'bot' ? 1 : null; openTable();
-  if (f === null) {
+  const v = m ? entry(m.dir) : entry(prefs.dir), keys = decksFor(v), pick = (k) => (keys.includes(k) ? k : keys[Math.floor(Math.random() * keys.length)]); h = pick(h); b = pick(b);
+  if (!(await withLoad(`Loading ${BOT} ${v.v}`, (p) => loadBot(v, b, p)))) { if (!$('#table').hidden) home(); return; }
+  W.patience = 10; busy = true; V = null; let seed = newSeed(), d = await call({ op: 'deal', h, b, seed }); while (m?.by === 1 && !d.coin) { seed = newSeed(); d = await call({ op: 'deal', h, b, seed }); } /* the rules ask the bot only when it has the choice */ let f = first === 'me' ? 0 : first === 'bot' ? 1 : null; openTable();
+  const choose = (title) => new Promise((ok) => sheet({ title, sub: 'You choose before you see your hand.', body: '<p>Going first: no Supporter and no attack on your first turn.</p>', close: false, foot: [btn('Go second', () => { shut(1); ok(1); }), btn('Go first', () => { shut(1); ok(0); }, 'go')] }));
+  if (m) await stage(`<span class="cap">Game ${m.n}<br><small>${esc(m.stands)}</small></span>`, 1300);
+  if (m && m.by === 1) { f = d.pick; await stage(`<span class="cap">${esc(BOT)} lost the last game and chose to go ${f ? 'first' : 'second'}.</span>`, 1500); }
+  else if (m && m.by === 0) f = await choose('You lost the last game, so you choose');
+  else if (f === null) {
     await stage(`<span class="coins"><span class="coin">${d.coin ? 'Tails' : 'Heads'}</span></span><span class="cap">${d.coin ? `${esc(BOT)} won the coin flip.` : 'You won the coin flip.'}</span>`, 1300);
     if (d.coin) { f = d.pick; await stage(`<span class="cap">${esc(BOT)} chose to go ${f ? 'first' : 'second'}.</span>`, 1200); }
-    else f = await new Promise((ok) => sheet({ title: 'You won the coin flip', sub: 'You choose before you see your hand.', body: '<p>Going first: no Supporter and no attack on your first turn.</p>', close: false, foot: [btn('Go second', () => { shut(1); ok(1); }), btn('Go first', () => { shut(1); ok(0); }, 'go')] }));
+    else f = await choose('You won the coin flip');
   }
-  const r = await call({ op: 'first', v: f }); window.Pics.warm(h, b); game = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), app: APPV, bot: BOT, v: v.v, dir: v.dir, h, b, seed, first: f, how: first, ch: [], est: [], log: [], think: v.think };
-  dealt(h, b, v.v, d, first, f, r); const [theirs, mine] = (r.mull || d.mull).map((m) => m.length), times = (n) => (n > 1 ? ` ${n} times` : '');
+  const r = await call({ op: 'first', v: f }); window.Pics.warm(h, b); game = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), app: APPV, bot: BOT, v: v.v, dir: v.dir, h, b, seed, first: f, how: m && m.by !== null ? (f ? 'bot' : 'me') : first, ...(m ? { match: { id: m.id, n: m.n, by: m.by } } : {}), ch: [], est: [], log: [], think: v.think }; if (m) Match.hold(m);
+  dealt(h, b, v.v, d, first, f, r, game.match); const [theirs, mine] = (r.mull || d.mull).map((m) => m.length), times = (n) => (n > 1 ? ` ${n} times` : '');
   if (r.mull) { const x = mine - theirs; if (mine || theirs) await stage(`<span class="cap">${[mine && `${esc(BOT)} had no Basic Pokémon${times(mine)} and drew a new hand.`, theirs && `You had no Basic Pokémon${times(theirs)} and drew a new hand.`, x && `${x > 0 ? 'You draw' : esc(BOT) + ' draws'} ${Math.abs(x)} extra after setup.`].filter(Boolean).join('<br>')}</span>`, 2200); }
   else if (mine || theirs) await stage(`<span class="cap">${mine ? `${esc(BOT)} had no Basic Pokémon${mine > 1 ? ` ${mine} times` : ''}, so you drew ${mine} extra.` : ''}${mine && theirs ? '<br>' : ''}${theirs ? `You had no Basic Pokémon${theirs > 1 ? ` ${theirs} times` : ''}, so ${esc(BOT)} drew ${theirs} extra.` : ''}</span>`, 1800);
   await extras(r.ev || []); V = await call({ op: 'view' }); if (V.turn > 0) opening();
@@ -399,24 +404,27 @@ async function newGame(h, b, first) {
 async function resumeGame(g) {
   const v = index.versions.find((x) => x.dir === g.dir); if (!v) return sheet({ title: 'That bot version is missing', sub: `This game was played against ${g.bot} ${g.v}.`, foot: [btn('Close', () => shut())] });
   if (!(await withLoad('Opening your game', (p) => loadBot(v, g.b, p)))) { if (!$('#table').hidden) home(); return; }
-  busy = true; openTable(); try { await call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); await call({ op: 'first', v: g.first }); V = await ask({ op: 'replay', list: g.ch }); game = g; window.Pics.warm(g.h, g.b); draw(); await loop(); } catch (e) { game = g; crash(e); } busy = false;
+  Match.resumed(g); busy = true; openTable(); try { await call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); await call({ op: 'first', v: g.first }); V = await ask({ op: 'replay', list: g.ch }); game = g; window.Pics.warm(g.h, g.b); draw(); await loop(); } catch (e) { game = g; crash(e); } busy = false;
 }
 function openTable() { $('#home').hidden = true; $('#table').hidden = false; skeleton(); fit(); }
 function endHow() { const L = V.over === 0 ? V.bot : V.me, Wn = V.over === 0 ? V.me : V.bot; if (V.over < 0) return 'draw'; if (Wn.prizes === 0) return 'prizes'; if (!L.active && !L.bench.length) return 'nopokemon'; return 'deckout'; }
 const HOW = { prizes: 'All Prizes taken', nopokemon: 'No Pokémon left in play', deckout: 'Ran out of cards', concede: 'Conceded', draw: 'Draw' };
+/** The end of a game. In a match, match.js shows the score and what comes next. */
 function finish(conceded) {
   const g = game; if (!g) return; const res = conceded ? 'L' : V.over === 0 ? 'W' : V.over === 1 ? 'L' : 'D', how = conceded ? 'concede' : endHow();
-  Object.assign(g, { res, how_ended: how, turns: V.turn, prizes: [6 - V.me.prizes, 6 - V.bot.prizes], done: new Date().toISOString(), ms: think.n ? Math.round(think.ms / think.n) : 0, perf: smoothness() }); g.log.push(lastLine(res, how));
+  Object.assign(g, { res, how_ended: how, turns: V.turn, prizes: V.turn ? [6 - V.me.prizes, 6 - V.bot.prizes] : [0, 0], done: new Date().toISOString(), ms: think.n ? Math.round(think.ms / think.n) : 0, perf: smoothness() }); g.log.push(lastLine(res, how));
   addGame(g); dropSave(); game = null; busy = false; if (V) { V.over = V.over ?? 1; draw(); } refreshIndex(); const r = record(g.v);
   const t = turning(g), body = [el(`<p class="big">${res === 'W' ? 'You won' : res === 'L' ? `${esc(BOT)} won` : 'Draw'}</p>`), el(`<p>${HOW[how]} on turn ${g.turns}. Prizes taken: you ${g.prizes[0]}, ${esc(BOT)} ${g.prizes[1]}.</p>`), el(`<p>Your record against ${esc(BOT)} ${esc(g.v)} is <b>${r.w} to ${r.l}</b>${r.d ? ` with ${plural(r.d, 'draw')}` : ''}.</p>`), el(db ? '<p>The whole game is saved, move by move. Claude can read it from here, so there’s nothing to copy or send.</p>' : '<p>The whole game is saved on this device, move by move. Send game shares it so the bot can learn from it.</p>')];
-  if (t && res === 'W') body.push(el(`<p>Its own win estimate fell most around turn ${t.turn}, from ${t.from}% to ${t.to}%.</p>`)); const up = updatePanel(); if (up) body.push(up);
+  if (t && res === 'W') body.push(el(`<p>Its own win estimate fell most around turn ${t.turn}, from ${t.from}% to ${t.to}%.</p>`));
+  if (g.match) return Match.after(g, { how: `${HOW[how]} on turn ${g.turns}. Prizes taken: you ${g.prizes[0]}, ${BOT} ${g.prizes[1]}.`, sub: () => el(db ? '<p>Every game is saved, move by move. Claude can read them from here, so there’s nothing to copy or send.</p>' : '<p>Every game is saved on this device, move by move.</p>') });
+  const up = updatePanel(); if (up) body.push(up);
   sheet({ title: 'Game over', body, close: false, foot: [btn('Home', () => { shut(1); home(); }), ...(db ? [] : [btn('Send game', () => Carry.sendSheet(g, () => { shut(1); home(); }))]), btn('See the game', () => showGame(g, () => { shut(1); home(); })), btn('Play again', () => { shut(1); newGame(prefs.h, prefs.b, prefs.first); }, 'go')] });
 }
 function showMenu() {
   const b = (t, f, c = '') => btn(t, f, 'wide ' + c), d = el('<div class="acts"></div>'); if (canFill()) d.append(b(document.fullscreenElement ? 'Leave full screen' : 'Full screen', () => { shut(); fillScreen(); }));
   d.append(b('Game log', showLog), b(prefs.fast ? 'Bot moves: fast. Slow down' : 'Bot moves: normal. Speed up', () => { prefs.fast = !prefs.fast; savePrefs(); shut(); toast(prefs.fast ? 'Fast moves on.' : 'Normal speed.'); }), b('How to play here', () => sheet({ title: 'How to play here', body: HELP, onClose: resume })), b('Leave the table, keep the game', () => { shut(1); if (busy) halt(); game = null; aim = null; busy = false; home(); }));
-  if (game) d.append(b('Concede this game', () => sheet({ title: 'Concede?', sub: 'It counts as a loss.', foot: [btn('Keep playing', () => shut(), 'line'), btn('Concede', () => { shut(1); if (busy) halt(); const g = game; finish(true); if (g) V = null; }, 'go')], onClose: resume }), 'line'));
-  sheet({ title: `${BOT} ${ver.v}`, sub: `${deckName(game?.h)} against ${deckName(game?.b)}`, body: d, onClose: resume });
+  if (game) d.append(b('Concede this game', () => sheet({ title: 'Concede?', sub: Match.giveUp(game), foot: [btn('Keep playing', () => shut(), 'line'), btn('Concede', () => { shut(1); if (busy) halt(); const g = game; finish(true); if (g) V = null; }, 'go')], onClose: resume }), 'line'));
+  sheet({ title: `${BOT} ${ver.v}`, sub: `${Match.menu(game)}${deckName(game?.h)} against ${deckName(game?.b)}`, body: d, onClose: resume });
 }
 const logList = (l) => `<ol class="log">${l.map(([p, t]) => `<li class="${p === 2 ? 't' : p ? 'b' : ''}">${esc(t)}</li>`).join('')}</ol>`;
 function showLog() { const l = game?.log || []; const s = sheet({ title: 'Game log', body: logList(l), foot: [btn('Copy', () => copy(l.map((x) => x[1]).join('\n')))], onClose: resume }); const b = s.querySelector('.body'); b.scrollTop = b.scrollHeight; }

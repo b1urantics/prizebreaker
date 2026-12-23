@@ -6,20 +6,20 @@ const Carry = (() => {
   const sum = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 250047; return A[Math.floor(h / 3969)] + A[Math.floor(h / 63) % 63] + A[h % 63]; };
   const HOWS = ['prizes', 'nopokemon', 'deckout', 'concede', 'draw'], sec = (t) => Math.round(Date.parse(t) / 1000);
   const enc = (s) => encodeURIComponent(s).replace(/[!'()*~]/g, (x) => '%' + x.charCodeAt(0).toString(16).toUpperCase()), dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
-  /** PB2,name,app version,id,bot version,own deck,bot's deck,seed,who first,how that was chosen,result,how it ended,turns,Prizes,start,seconds,0,choices,estimates,empty,check
+  /** PB2,name,app version,id,bot version,own deck,bot's deck,seed,who first,how that was chosen,result,how it ended,turns,Prizes,start,seconds,0,choices,estimates,match,check (match: its id, which game, who chose who goes first; empty for a single game)
    *  PB1 is the same without the name and the app version. */
   function pack(g, name = g.by || prefs.nick || '') {
     let a = 0, t = 0; const est = (g.est || []).map(([at, turn, v]) => { const s = put(at - a) + put(turn - t) + put(Math.round(v * 0.62)); a = at; t = turn; return s; }).join('');
-    const l = ['PB2', enc(name), g.app || APPV, g.id, g.v, g.h, g.b, g.seed, g.first, g.how, g.res, HOWS.indexOf(g.how_ended), g.turns, g.prizes.join('+'), sec(g.at).toString(36), sec(g.done || g.at) - sec(g.at), 0, g.ch.map(put).join(''), est, ''].join(','); return `${l},${sum(l)};`;
+    const l = ['PB2', enc(name), g.app || APPV, g.id, g.v, g.h, g.b, g.seed, g.first, g.how, g.res, HOWS.indexOf(g.how_ended), g.turns, g.prizes.join('+'), sec(g.at).toString(36), sec(g.done || g.at) - sec(g.at), 0, g.ch.map(put).join(''), est, Match.pack(g)].join(','); return `${l},${sum(l)};`;
   }
   const num = (s, lo, hi) => /^\d{1,12}$/.test(s) && +s >= lo && +s <= hi, code = (s) => /^[A-Za-z0-9+-]*$/.test(s);
   /** Reads one game, or null when anything in it isn't what a game can hold. The text is only ever data. */
   function unpack(l) {
     l = l.replace(/;$/, ''); if (l.length > 9000) return null; const f = l.split(','), k = f.pop(), two = f[0] === 'PB2'; if (f.length !== (two ? 20 : 18) || sum(f.join(',')) !== k) return null; const [name, app] = two ? f.splice(1, 2) : ['', '']; const at = parseInt(f[12], 36) * 1000, v = index?.versions?.find((x) => x.v === f[2]), pz = f[11].split('+');
-    if (!/^[a-z0-9]{6,24}$/.test(f[1]) || !/^\d{1,3}\.\d{1,3}$/.test(f[2]) || !DECKS[f[3]] || !DECKS[f[4]] || !/^\d{1,20}$/.test(f[5]) || BigInt(f[5]) >= 1n << 64n || !/^[01]$/.test(f[6]) || !/^(me|bot|flip)$/.test(f[7]) || !/^[WLD]$/.test(f[8]) || !num(f[9], 0, 4) || !num(f[10], 0, 400) || pz.length !== 2 || !pz.every((x) => num(x, 0, 6)) || !(at > 17e11 && at < Date.now() + 2 * 864e5) || !num(f[13], 0, 30 * 86400) || !num(f[14], 0, 60000) || !code(f[15]) || !code(f[16]) || name.length > 300 || app.length > 12) return null;
-    const ch = nums(f[15]), e = nums(f[16]), est = []; let a = 0, t = 0; if (!ch.length || ch.length > 4000 || ch.some((x) => !(x >= 0)) || e.some((x) => !(x >= 0))) return null;
+    if (!/^[a-z0-9]{6,24}$/.test(f[1]) || !/^\d{1,3}\.\d{1,3}$/.test(f[2]) || !DECKS[f[3]] || !DECKS[f[4]] || !/^\d{1,20}$/.test(f[5]) || BigInt(f[5]) >= 1n << 64n || !/^[01]$/.test(f[6]) || !/^(me|bot|flip)$/.test(f[7]) || !/^[WLD]$/.test(f[8]) || !num(f[9], 0, 4) || !num(f[10], 0, 400) || pz.length !== 2 || !pz.every((x) => num(x, 0, 6)) || !(at > 17e11 && at < Date.now() + 2 * 864e5) || !num(f[13], 0, 30 * 86400) || !num(f[14], 0, 60000) || !code(f[15]) || !code(f[16]) || (two && !Match.good(f[17])) || name.length > 300 || app.length > 12) return null;
+    const ch = nums(f[15]), e = nums(f[16]), est = []; let a = 0, t = 0; if ((!ch.length && f[9] !== '3') || ch.length > 4000 || ch.some((x) => !(x >= 0)) || e.some((x) => !(x >= 0))) return null;
     for (let i = 0; i + 2 < e.length; i += 3) est.push([(a += e[i]), (t += e[i + 1]), Math.round(e[i + 2] / 0.062) / 10]);
-    return { id: f[1], at: new Date(at).toISOString(), done: new Date(at + f[13] * 1000).toISOString(), bot: BOT, v: f[2], dir: v?.dir || 'bots/v' + f[2], h: f[3], b: f[4], seed: f[5], first: +f[6], how: f[7], res: f[8], how_ended: HOWS[f[9]], turns: +f[10], prizes: pz.map(Number), ms: +f[14], ch, est, log: [], think: v?.think, ...(name ? { name: tidy(dec(name)) } : {}), ...(app ? { app } : {}) };
+    return { id: f[1], at: new Date(at).toISOString(), done: new Date(at + f[13] * 1000).toISOString(), bot: BOT, v: f[2], dir: v?.dir || 'bots/v' + f[2], h: f[3], b: f[4], seed: f[5], first: +f[6], how: f[7], res: f[8], how_ended: HOWS[f[9]], turns: +f[10], prizes: pz.map(Number), ms: +f[14], ch, est, log: [], think: v?.think, ...(two ? Match.unpack(f[17]) : {}), ...(name ? { name: tidy(dec(name)) } : {}), ...(app ? { app } : {}) };
   }
   const tidy = (s) => [...s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, 24).join('');
   const fresh = () => byTime().filter((g) => !g.copied);
@@ -56,7 +56,7 @@ const Carry = (() => {
   function sendSheet(first, back) {
     const l = byTime(), nw = fresh(), list = [...new Set([...(first ? [first] : []), ...(nw.length ? nw : first ? [] : l), ...l])].slice(0, 60), on = new Set(first && !nw.includes(first) ? [first] : nw.length ? nw : []), leave = () => { shut(1); (back || home)(); };
     if (!list.length) return toast('Finish a game first.');
-    const nick = el('<input class="box" maxlength="24" autocomplete="nickname" aria-label="Your name or nickname" placeholder="Your name or nickname">'), box = el('<div class="list"></div>'), note = el('<p class="note">What’s sent: your name here, the decks, every move, the result, when you played, and the bot and app version. Nothing else, and only when you press a button.</p>'); nick.value = prefs.nick || '';
+    const nick = el('<input class="box" maxlength="24" autocomplete="nickname" aria-label="Your name or nickname" placeholder="Your name or nickname">'), box = el('<div class="list"></div>'), note = el('<p class="note">What’s sent: your name here, the decks, every move, the result, which match it was part of, when you played, and the bot and app version. Nothing else, and only when you press a button.</p>'); nick.value = prefs.nick || '';
     const draw1 = () => foot.forEach((b) => { b.disabled = !on.size; });
     const text = () => { const n = nick.value.trim().slice(0, 24); if (!n) { nick.focus(); toast('Add a name first, so your games can be told apart.', 2600); return null; } prefs.nick = n; savePrefs(); const g = list.filter((x) => on.has(x)); return [`Prizebreaker: ${plural(g.length, 'game')} from ${n}\n${g.map((x) => pack(x, n)).join('\n')}`, g]; };
     const done = (g, how) => { sent(g); leave(); toast(how, 3000); };
@@ -70,14 +70,14 @@ const Carry = (() => {
     if (to) { cp.className = 'btn line'; share.className = 'btn line'; }
     const foot = to ? [touch() && navigator.share ? share : cp, em] : touch() && navigator.share ? [cp, share] : [sv, cp];
     const ways = to ? el(`<p class="note">Email goes to <b>${esc(to)}</b>.</p>`) : el('<button class="btn line wide">I have an invite link</button>'); if (!to) ways.onclick = () => { const x = el('<input class="box" aria-label="Invite link" placeholder="Paste the whole link here">'); sheet({ title: 'Paste your invite link', sub: 'Then Send game opens an email that’s ready to send', body: [x], foot: [btn('Use it', () => { const t = read(x.value); if (!t) return toast('That link has no email address in it.', 2600); keepTo(t); sendSheet(first, back); }, 'go')], onClose: () => sendSheet(first, back) }); };
-    list.forEach((g) => { const b = el(`<label class="tick"><input type="checkbox"${on.has(g) ? ' checked' : ''}><span><b>${g.res === 'W' ? 'You won' : g.res === 'L' ? 'Bot won' : 'Draw'}</b>, ${esc(deckName(g.h))} against ${esc(deckName(g.b))}<small>${esc(g.bot)} ${esc(g.v)}, ${when(g.at)}${g.copied ? '. Sent before' : ''}</small></span></label>`); b.firstChild.onchange = (e) => { if (e.target.checked) on.add(g); else on.delete(g); draw1(); }; box.append(b); });
+    list.forEach((g) => { const b = el(`<label class="tick"><input type="checkbox"${on.has(g) ? ' checked' : ''}><span><b>${g.res === 'W' ? 'You won' : g.res === 'L' ? 'Bot won' : 'Draw'}</b>, ${esc(deckName(g.h))} against ${esc(deckName(g.b))}<small>${esc(g.bot)} ${esc(g.v)}, ${when(g.at)}${g.match ? `. Game ${g.match.n} of a match` : ''}${g.copied ? '. Sent before' : ''}</small></span></label>`); b.firstChild.onchange = (e) => { if (e.target.checked) on.add(g); else on.delete(g); draw1(); }; box.append(b); });
     sheet({ title: 'Send game', sub: 'Your games help train the bot', body: [nick, note, ways, box], foot, onClose: back || home }); draw1();
   }
   /** Writes the log of a game that came in as short text by playing it again on its own bot version. */
   async function relog(g) {
     const v = index.versions.find((x) => x.dir === g.dir); if (!v) throw new Error('That bot version isn’t here.'); await loadBot(v, 'none', () => {}); const G = game, O = V, B = BOT; BOT = g.bot; game = { log: [] };
     try {
-      const d = await call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); dealt(g.h, g.b, v.v, d, g.how, g.first, await call({ op: 'first', v: g.first })); V = await call({ op: 'view' }); if (V.turn > 0) opening();
+      const d = await call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); dealt(g.h, g.b, v.v, d, g.how, g.first, await call({ op: 'first', v: g.first }), g.match); V = await call({ op: 'view' }); if (V.turn > 0) opening();
       for (const i of g.ch) { const p = V.who, r = await call({ op: 'step', i }), was = V.turn, add = lines(V.turn === 0 ? r.ev.filter((e) => e.t !== 'mv' || e.to !== 'play') : r.ev, p); game.log.push(...add); V = await call({ op: 'view' }); if (was === 0 && V.turn > 0) opening(add.length); }
       game.log.push(lastLine(g.res, g.how_ended)); g.log = game.log; store.set('games', g.id, g);
     } finally { game = G; V = O; BOT = B; W.dir = null; }
