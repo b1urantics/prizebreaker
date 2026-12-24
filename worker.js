@@ -23,7 +23,7 @@
     if (cfg.win) { w = call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20 }); if (w.i >= 0) for (w0 = 0.3, tries = 20; tries < cfg.ws; tries += 20) { w = call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20, more: 1 }); await beat(w0 * tries / cfg.ws); } base = w.base; }
     const won = () => ({ i: w.i, tries, est: 2 * w.p - 1, ms: now() - t0, win: 1 });
     if (w && w.p >= 0.85) return won();
-    const h = call({ op: 'think', base, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0, own: cfg.own || 0, bk: cfg.bk || 0 }), beats = (v) => w && w.p > 0.05 && w.p > 0.5 * (1 + v);
+    const h = call({ op: 'think', base, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0, own: cfg.own || 0, bk: cfg.bk || 0, lf: cfg.lf || 0 }), beats = (v) => w && w.p > 0.05 && w.p > 0.5 * (1 + v);
     if (!h.prior || h.live.length < 2 || !cfg.sims) return beats(0) ? won() : { i: h.live[0], tries, est: h.v, ms: now() - t0 };
     let live = h.live.map((i, j) => ({ i, lp: Math.log(Math.max(h.prior[j], 1e-30)), s: 0, n: 0 })), k = 0;
     const rounds = Math.ceil(Math.log2(live.length)), at = (r, x) => beat(w0 + (1 - w0) * (r + x) / rounds);
@@ -54,15 +54,15 @@
   }
   /** Brings this copy to the same point as the page's game, playing on from where it was when it can. */
   function follow(g) {
-    const same = mine && mine.h === g.h && mine.b === g.b && mine.seed === g.seed && mine.first === g.first && mine.ch.length <= g.ch.length && mine.ch.every((c, i) => c === g.ch[i]);
-    if (!same) { mine = null; call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); call({ op: 'first', v: g.first }); mine = { h: g.h, b: g.b, seed: g.seed, first: g.first, ch: [] }; }
+    const same = mine && mine.h === g.h && mine.b === g.b && mine.seed === g.seed && mine.first === g.first && mine.know === g.know && mine.ch.length <= g.ch.length && mine.ch.every((c, i) => c === g.ch[i]);
+    if (!same) { mine = null; call({ op: 'deal', h: g.h, b: g.b, seed: g.seed, know: g.know }); call({ op: 'first', v: g.first }); mine = { h: g.h, b: g.b, seed: g.seed, first: g.first, know: g.know, ch: [] }; }
     for (let i = mine.ch.length; i < g.ch.length; i++) { call({ op: 'step', i: g.ch[i] }); mine.ch.push(g.ch[i]); }
   }
   // Choosing several cards at once. The rules take them one by one, so this tries the picks out, notes what could be chosen next,
   // and puts everything back by playing the game again from its start. The page sends the picks for real only when the person taps Done.
   const keyOf = (o) => (o.k === 'done' ? 'done' : [o.c, o.z, o.q ?? '', o.s ?? ''].join(':')), real = (a) => a.opts.filter((o) => o.k !== 'done'), deck = (a) => !!(a.search || a.look);
   function peek({ g, wants, full, pair }) {
-    const back = () => { call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); call({ op: 'first', v: g.first }); g.ch.forEach((i) => call({ op: 'step', i })); };
+    const back = () => { call({ op: 'deal', h: g.h, b: g.b, seed: g.seed, know: g.know }); call({ op: 'first', v: g.first }); g.ch.forEach((i) => call({ op: 'step', i })); };
     const next = () => { const v = call({ op: 'view' }); return v.over === null && v.who === 0 ? v.ask : null; }, a0 = next(), zone = (a) => real(a)[0] && real(a)[0].z + (real(a)[0].q || 0);
     // still the same choice: the same effect, from the same place. A single possible answer is taken by the rules themselves, so the count can jump.
     const same = (b) => b && b.l === a0.l && b.np > a0.np && !(pair && b.np >= 2) && deck(b) === deck(a0) && real(b).every((o) => o.k === 'card') && (!zone(b) || !zone(a0) || zone(b) === zone(a0)) ? b : null;
@@ -85,6 +85,7 @@
         const c = new Uint8Array(d.cards); x.init(put(c), c.length); return true;
       }
       case 'net': { if (!d.buf) { x.net(d.which, x.take(0), 0); return true; } const b = new Uint8Array(d.buf); x.net(d.which, put(b), b.length); return true; }
+      case 'fix': { const b = new Uint8Array(d.buf); x.fix(put(b), b.length); return true; }
       case 'theirs': { const at = [te.encode(d.deck), new Uint8Array(d.buf), new Uint8Array(d.vs || 0)].flatMap((y) => [put(y), y.length]); x.theirs(...at); return true; }
       case 'vs': { const at = [te.encode(d.deck), new Uint8Array(d.buf)].flatMap((y) => [put(y), y.length]); x.vs(...at); return true; }
       case 'call': return call(d.m);

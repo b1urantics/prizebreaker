@@ -38,7 +38,7 @@ const Crew = (() => {
   /** The bot's choice, step by step as `decide` in worker.js makes it. No time limit here either. */
   async function together(base, cfg, game) {
     const w9 = W.w, main = (d) => (W.w === w9 ? ask(d) : new Promise(() => {})); // the person left, or the bot's worker was replaced: this choice is over
-    const call = (m) => main({ op: 'call', m }), t0 = now(); let w = null, tries = 0, w0 = 0, r = 0, rs = 1; const at = (x) => { if (W.w === w9) thinking(w0 + (1 - w0) * (r + x) / rs); }, ctx = () => ({ think, game, main, at }); const setup = (seed) => ({ base: seed, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0, own: cfg.own || 0, bk: cfg.bk || 0 });
+    const call = (m) => main({ op: 'call', m }), t0 = now(); let w = null, tries = 0, w0 = 0, r = 0, rs = 1; const at = (x) => { if (W.w === w9) thinking(w0 + (1 - w0) * (r + x) / rs); }, ctx = () => ({ think, game, main, at }); const setup = (seed) => ({ base: seed, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0, own: cfg.own || 0, bk: cfg.bk || 0, lf: cfg.lf || 0 });
     const each = (h) => { const rounds = Math.ceil(Math.log2(h.live.length)); return { rounds, n: Math.max(2, Math.floor(cfg.sims / rounds / h.live.length)) }; };
     let h = null, first = null, think = null; job++;
     if (cfg.win) {

@@ -49,7 +49,8 @@ const entry = (dir) => index.versions.find((v) => v.dir === dir) || index.versio
 async function loadBot(v, deck, progress) {
   const spec = v.players[deck] || null, key = v.packs ? `${spec} ${deck}` : spec, want = [];
   if (W.dir !== v.dir) want.push(['engine.wasm', v.bytes['engine.wasm']], ['cards.json', v.bytes['cards.json']], [(v.players.base || 'base') + '.bin', v.bytes.net]);
-  if (spec) want.push([spec + '.bin', v.bytes.net]);
+  if (spec) want.push([spec + '.bin', v.bytes.net]); const fix = spec && v.fix?.[deck]; // from 1.8 on: what corrects the bot's own win estimate with this deck
+  if (fix) want.push([fix[0] + '.bin', fix[1]]);
   const total = want.reduce((a, x) => a + x[1], 0); let got = 0; const add = (n) => { got += n; progress?.(Math.min(1, got / total)); };
   const files = await Promise.all(want.map(([n, s]) => fileBytes(v.dir, n, s, add))); const f = Object.fromEntries(want.map(([n], i) => [n, files[i]]));
   if (W.dir !== v.dir) {
@@ -58,23 +59,28 @@ async function loadBot(v, deck, progress) {
     W.dir = v.dir; W.spec = undefined; ver = v; Theirs.clear(); if (v.think.crew) await Crew.hire(W.src, f['engine.wasm'], f['cards.json'], f[(v.players.base || 'base') + '.bin']);
   }
   if (v.think.crew && await Crew.again()) { W.spec = undefined; Theirs.clear(); }
-  if (W.spec !== key) { if (v.packs) Theirs.clear(); await Promise.all([ask({ op: 'net', which: 1, buf: spec ? f[spec + '.bin'].slice(0) : null }), Crew.net(spec ? f[spec + '.bin'] : null)]); W.spec = key; }
+  if (W.spec !== key) { if (v.packs) Theirs.clear(); await Promise.all([ask({ op: 'net', which: 1, buf: spec ? f[spec + '.bin'].slice(0) : null }), Crew.net(spec ? f[spec + '.bin'] : null)]); if (fix) await both({ op: 'fix', buf: f[fix[0] + '.bin'] }); W.spec = key; }
 }
 // From 1.5 on the bot expects the other side to play its deck well, so its tries use the player trained for the deck it seems to face. From 1.6 on there are also
 // players that practised a single matchup: small files with what that changed, one per pair of decks, for both sides. The bot goes by the cards it has seen, never by
 // the deck you picked. Files are fetched once the guess is likely; until then, or with no connection, the deck's own player and the general one stand in.
 const Theirs = { deck: null, met: new Set(), busy: new Map(), no: new Map(), clear() { this.deck = null; this.met.clear(); this.busy.clear(); } };
-const pairOf = (v, a, b) => v.packs?.[[a, b].sort().join('__')], way = (buf, second) => { const k = new DataView(buf).getUint32(4, true), b = second ? buf.slice(8 + k) : buf.slice(8, 8 + k); return b.byteLength ? b : null; };
+/** The file with deck a's matchup player against b: [file, bytes, a's is the second half]. From 1.8 on a few near copies of a list (`twins`) are met with the player for that list. */
+const pairOf = (v, a, b) => { for (const o of [b, v.twins?.[b]]) { const p = o && (o === b || o !== a) && v.packs?.[[a, o].sort().join('__')]; if (p) return [p[0], p[1], a > o]; } }, way = (buf, second) => { const k = new DataView(buf).getUint32(4, true), b = second ? buf.slice(8 + k) : buf.slice(8, 8 + k); return b.byteLength ? b : null; };
 async function theirs() {
   if (!ver.think.own) return; const { deck, meets } = await call({ op: 'lean' }), v = ver, me = game?.b, fresh = [];
   const get = (f) => { if (!f) return { bad: true }; if (Date.now() < (Theirs.no.get(f[0]) || 0)) return { bad: true }; let x = Theirs.busy.get(f[0]);
     if (!x) { x = { got: null }; Theirs.busy.set(f[0], x); fresh.push(x); fileBytes(v.dir, f[0] + '.bin', f[1]).then((b) => { x.got = b; }).catch(() => { x.bad = true; Theirs.no.set(f[0], Date.now() + 20000); Theirs.busy.delete(f[0]); }); } return x; };
-  const mine = meets && !Theirs.met.has(meets) && pairOf(v, me, meets) ? get(pairOf(v, me, meets)) : null, net = deck && v.players[deck] && Theirs.deck !== deck ? get([v.players[deck], v.bytes.net]) : null, pair = net && get(pairOf(v, me, deck));
+  const at = meets && pairOf(v, me, meets), to = deck && pairOf(v, deck, me), mine = at && !Theirs.met.has(meets) ? get(at) : null, net = deck && v.players[deck] && Theirs.deck !== deck ? get([v.players[deck], v.bytes.net]) : null, pair = net && get(to);
   for (let i = 0; i < 30 && fresh.some((x) => !x.got && !x.bad); i++) await wait(20); // waits 0.6 seconds at most, once a file; a slow download finishes while the game goes on
   if (ver !== v || game?.b !== me) return;
-  if (mine?.got) { const b = way(mine.got, me > meets); Theirs.met.add(meets); if (b) await both({ op: 'vs', deck: meets, buf: b }); }
-  if (net?.got && (pair.got || pair.bad)) { await both({ op: 'theirs', deck, buf: net.got, vs: pair.got ? way(pair.got, deck > me) : null }); Theirs.deck = deck; Theirs.busy.delete(v.players[deck]); }
+  if (mine?.got) { const b = way(mine.got, at[2]); Theirs.met.add(meets); if (b) await both({ op: 'vs', deck: meets, buf: b }); }
+  if (net?.got && (pair.got || pair.bad)) { await both({ op: 'theirs', deck, buf: net.got, vs: pair.got ? way(pair.got, to[2]) : null }); Theirs.deck = deck; Theirs.busy.delete(v.players[deck]); }
 }
+/** From 1.8 on: does the bot go second when the choice is its own? In general by its own deck, and by both decks once an earlier game of the match has shown yours. */
+const second = (v, b, know) => (v.second || []).some((l) => { const [x, y] = l.split(' '); return know ? !!y && ((x === b && y === know) || (x === know && y === b)) : !y && x === b; });
+/** For the next game of a match: which deck the cards you showed point to, and how many cards that was. */
+async function shown(g) { if (g?.match && g.think?.know && W.w && W.dir === g.dir) g.shown = await call({ op: 'shown' }); }
 const both = (d) => Promise.all([ask({ ...d, buf: d.buf.slice(0) }), Crew.give(d)]);
 function readCards(t) { const j = JSON.parse(t); decks = j.decks; cards = Object.keys(j.cards).sort().map((id) => ({ id, ...j.cards[id] })); cards.forEach((c, i) => { c.i = i; }); window.Pics?.use(cards); }
 
@@ -238,7 +244,7 @@ function prompt() {
 // ------------------------------------------------------------------------------------------ choosing cards: tap all of them, then Done once
 let pk = null; // the open choice: what may be taken and what is chosen so far
 const cardKey = (o) => (o.k === 'done' ? 'done' : [o.c, o.z, o.q ?? '', o.s ?? ''].join(':'));
-const moves = () => ({ h: game.h, b: game.b, seed: game.seed, first: game.first, ch: game.ch });
+const moves = () => ({ h: game.h, b: game.b, seed: game.seed, first: game.first, know: game.know, ch: game.ch });
 async function pickCards(a, title, sub, src) {
   const at = game.id + ':' + game.ch.length, pair = PAIR[a.l];
   if (pk?.at !== at) {
@@ -359,9 +365,9 @@ async function loop() {
   const g = game;
   for (;;) {
     V = await call({ op: 'view' }); if (game !== g) return;
-    if (V.over !== null) { busy = false; draw(); return finish(); }
+    if (V.over !== null) { await shown(g); if (game !== g) return; busy = false; draw(); return finish(); }
     if (V.who === 0) { busy = false; draw(); if (V.ask.l !== 'main') prompt(); return; }
-    draw(); sample(); await theirs(); if (game !== g) return; const naps = W.naps; thinking(0); const d = await Crew.decide({ base: baseFor(g), cfg: ver.think, game: moves() }); if (game !== g) return; if (d.tries && naps === W.naps) { think.n++; think.ms += d.ms; }
+    draw(); sample(); await shown(g); await theirs(); if (game !== g) return; const naps = W.naps; thinking(0); const d = await Crew.decide({ base: baseFor(g), cfg: ver.think, game: moves() }); if (game !== g) return; if (d.tries && naps === W.naps) { think.n++; think.ms += d.ms; }
     const at = g.ch.length, r = await call({ op: 'step', i: d.i }); g.ch.push(d.i); if (d.est !== undefined) g.est.push([at, V.turn, Math.round((d.est + 1) * 500) / 10]); keep(); await show(r.ev, 1); if (game !== g) return;
   }
 }
@@ -384,7 +390,7 @@ async function newGame(h, b, first, m) {
   savePrefs(); // from the first game on, a new bot waits for the Update button
   const v = m ? entry(m.dir) : entry(prefs.dir), keys = decksFor(v), pick = (k) => (keys.includes(k) ? k : keys[Math.floor(Math.random() * keys.length)]); h = pick(h); b = pick(b);
   if (!(await withLoad(`Loading ${BOT} ${v.v}`, (p) => loadBot(v, b, p)))) { if (!$('#table').hidden) home(); return; }
-  W.patience = 10; busy = true; V = null; let seed = newSeed(), d = await call({ op: 'deal', h, b, seed }); while (m?.by === 1 && !d.coin) { seed = newSeed(); d = await call({ op: 'deal', h, b, seed }); } /* the rules ask the bot only when it has the choice */ let f = first === 'me' ? 0 : first === 'bot' ? 1 : null; openTable();
+  W.patience = 10; busy = true; V = null; const know = (v.think.know && m?.know) || undefined, go2 = second(v, b, know) ? 1 : 0; let seed = newSeed(), d = await call({ op: 'deal', h, b, seed, know, go2 }); while (m?.by === 1 && !d.coin) { seed = newSeed(); d = await call({ op: 'deal', h, b, seed, know, go2 }); } /* the rules ask the bot only when it has the choice */ let f = first === 'me' ? 0 : first === 'bot' ? 1 : null; openTable();
   const choose = (title) => new Promise((ok) => sheet({ title, sub: 'You choose before you see your hand.', body: '<p>Going first: no Supporter and no attack on your first turn.</p>', close: false, foot: [btn('Go second', () => { shut(1); ok(1); }), btn('Go first', () => { shut(1); ok(0); }, 'go')] }));
   if (m) await stage(`<span class="cap">Game ${m.n}<br><small>${esc(m.stands)}</small></span>`, 1300);
   if (m && m.by === 1) { f = d.pick; await stage(`<span class="cap">${esc(BOT)} lost the last game and chose to go ${f ? 'first' : 'second'}.</span>`, 1500); }
@@ -394,8 +400,8 @@ async function newGame(h, b, first, m) {
     if (d.coin) { f = d.pick; await stage(`<span class="cap">${esc(BOT)} chose to go ${f ? 'first' : 'second'}.</span>`, 1200); }
     else f = await choose('You won the coin flip');
   }
-  const r = await call({ op: 'first', v: f }); window.Pics.warm(h, b); game = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), app: APPV, bot: BOT, v: v.v, dir: v.dir, h, b, seed, first: f, how: m && m.by !== null ? (f ? 'bot' : 'me') : first, ...(m ? { match: { id: m.id, n: m.n, by: m.by } } : {}), ch: [], est: [], log: [], think: v.think }; if (m) Match.hold(m);
-  dealt(h, b, v.v, d, first, f, r, game.match); const [theirs, mine] = (r.mull || d.mull).map((m) => m.length), times = (n) => (n > 1 ? ` ${n} times` : '');
+  const r = await call({ op: 'first', v: f }); window.Pics.warm(h, b); game = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), app: APPV, bot: BOT, v: v.v, dir: v.dir, h, b, seed, first: f, how: m && m.by !== null ? (f ? 'bot' : 'me') : first, ...(m ? { match: { id: m.id, n: m.n, by: m.by } } : {}), ...(know ? { know } : {}), ch: [], est: [], log: [], think: v.think }; if (m) Match.hold(m);
+  dealt(h, b, v.v, d, first, f, r, game.match); if (know) game.log.push([2, `${BOT} remembers ${deckName(know)} from earlier in the match.`]); const [theirs, mine] = (r.mull || d.mull).map((m) => m.length), times = (n) => (n > 1 ? ` ${n} times` : '');
   if (r.mull) { const x = mine - theirs; if (mine || theirs) await stage(`<span class="cap">${[mine && `${esc(BOT)} had no Basic Pokémon${times(mine)} and drew a new hand.`, theirs && `You had no Basic Pokémon${times(theirs)} and drew a new hand.`, x && `${x > 0 ? 'You draw' : esc(BOT) + ' draws'} ${Math.abs(x)} extra after setup.`].filter(Boolean).join('<br>')}</span>`, 2200); }
   else if (mine || theirs) await stage(`<span class="cap">${mine ? `${esc(BOT)} had no Basic Pokémon${mine > 1 ? ` ${mine} times` : ''}, so you drew ${mine} extra.` : ''}${mine && theirs ? '<br>' : ''}${theirs ? `You had no Basic Pokémon${theirs > 1 ? ` ${theirs} times` : ''}, so ${esc(BOT)} drew ${theirs} extra.` : ''}</span>`, 1800);
   await extras(r.ev || []); V = await call({ op: 'view' }); if (V.turn > 0) opening();
@@ -404,7 +410,7 @@ async function newGame(h, b, first, m) {
 async function resumeGame(g) {
   const v = index.versions.find((x) => x.dir === g.dir); if (!v) return sheet({ title: 'That bot version is missing', sub: `This game was played against ${g.bot} ${g.v}.`, foot: [btn('Close', () => shut())] });
   if (!(await withLoad('Opening your game', (p) => loadBot(v, g.b, p)))) { if (!$('#table').hidden) home(); return; }
-  Match.resumed(g); busy = true; openTable(); try { await call({ op: 'deal', h: g.h, b: g.b, seed: g.seed }); await call({ op: 'first', v: g.first }); V = await ask({ op: 'replay', list: g.ch }); game = g; window.Pics.warm(g.h, g.b); draw(); await loop(); } catch (e) { game = g; crash(e); } busy = false;
+  Match.resumed(g); busy = true; openTable(); try { await call({ op: 'deal', h: g.h, b: g.b, seed: g.seed, know: g.know }); await call({ op: 'first', v: g.first }); V = await ask({ op: 'replay', list: g.ch }); game = g; window.Pics.warm(g.h, g.b); draw(); await loop(); } catch (e) { game = g; crash(e); } busy = false;
 }
 function openTable() { $('#home').hidden = true; $('#table').hidden = false; skeleton(); fit(); }
 function endHow() { const L = V.over === 0 ? V.bot : V.me, Wn = V.over === 0 ? V.me : V.bot; if (V.over < 0) return 'draw'; if (Wn.prizes === 0) return 'prizes'; if (!L.active && !L.bench.length) return 'nopokemon'; return 'deckout'; }
@@ -423,7 +429,7 @@ function finish(conceded) {
 function showMenu() {
   const b = (t, f, c = '') => btn(t, f, 'wide ' + c), d = el('<div class="acts"></div>'); if (canFill()) d.append(b(document.fullscreenElement ? 'Leave full screen' : 'Full screen', () => { shut(); fillScreen(); }));
   d.append(b('Game log', showLog), b(prefs.fast ? 'Bot moves: fast. Slow down' : 'Bot moves: normal. Speed up', () => { prefs.fast = !prefs.fast; savePrefs(); shut(); toast(prefs.fast ? 'Fast moves on.' : 'Normal speed.'); }), b('How to play here', () => sheet({ title: 'How to play here', body: HELP, onClose: resume })), b('Leave the table, keep the game', () => { shut(1); if (busy) halt(); game = null; aim = null; busy = false; home(); }));
-  if (game) d.append(b('Concede this game', () => sheet({ title: 'Concede?', sub: Match.giveUp(game), foot: [btn('Keep playing', () => shut(), 'line'), btn('Concede', () => { shut(1); if (busy) halt(); const g = game; finish(true); if (g) V = null; }, 'go')], onClose: resume }), 'line'));
+  if (game) d.append(b('Concede this game', () => sheet({ title: 'Concede?', sub: Match.giveUp(game), foot: [btn('Keep playing', () => shut(), 'line'), btn('Concede', async () => { shut(1); if (busy) halt(); else { busy = true; await shown(game).catch(() => {}); } const g = game; finish(true); if (g) V = null; }, 'go')], onClose: resume }), 'line'));
   sheet({ title: `${BOT} ${ver.v}`, sub: `${Match.menu(game)}${deckName(game?.h)} against ${deckName(game?.b)}`, body: d, onClose: resume });
 }
 const logList = (l) => `<ol class="log">${l.map(([p, t]) => `<li class="${p === 2 ? 't' : p ? 'b' : ''}">${esc(t)}</li>`).join('')}</ol>`;

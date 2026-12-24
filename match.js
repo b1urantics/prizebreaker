@@ -9,7 +9,9 @@ const Match = (() => {
   const at = (id) => tally(mine(id)), open = () => (m.id && !at(m.id).res ? m : null), stands = (s) => `${s.w} to ${s.b}${s.d ? `, ${plural(s.d, 'draw')}` : ''}`;
   /** Official tournament rule: the loser of a game decides who goes first in the next. The first game, and one after a draw, has a coin flip. */
   const chooser = (s) => (s.n === 1 ? 'A coin flip decides who goes first.' : s.by === 0 ? 'You lost the last game, so you choose who goes first.' : s.by === 1 ? `${BOT} lost the last game, so it chooses who goes first.` : 'The last game was a draw, so a coin flip decides who goes first.');
-  const play = (x) => { const s = at(x.id); return newGame(x.h, x.b, 'flip', { ...x, n: s.n, by: s.by, stands: `You ${s.w}, ${BOT} ${s.b}${s.d ? `, ${plural(s.d, 'draw')}` : ''}` }); };
+  /** From 1.8 on: the deck the bot takes for yours after an earlier game of this match, only from the cards it saw there. Of several games, the one that showed the most. */
+  const known = (id) => mine(id).reduce((a, g) => (g.shown?.deck && g.shown.n >= (a?.n || 0) ? g.shown : a), null)?.deck;
+  const play = (x) => { const s = at(x.id); return newGame(x.h, x.b, 'flip', { ...x, n: s.n, by: s.by, know: known(x.id), stands: `You ${s.w}, ${BOT} ${s.b}${s.d ? `, ${plural(s.d, 'draw')}` : ''}` }); };
   const next = () => (open() ? play(m) : home());
   function begin() { const v = entry(prefs.dir), keys = decksFor(v), pick = (k) => (keys.includes(k) ? k : keys[Math.floor(Math.random() * keys.length)]); return play({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), h: pick(prefs.h), b: pick(prefs.b), v: v.v, dir: v.dir, at: new Date().toISOString() }); }
   /** A game of this match is on the table. Also brings the match back when only its game was kept. */
@@ -25,7 +27,7 @@ const Match = (() => {
   }
   /** One game or best of three, and what that means for who goes first. */
   function modes() { const g = el('<div class="seg two" role="group" aria-label="One game or a match"></div>'); [[false, 'One game'], [true, 'Best of three']].forEach(([k, t]) => { const b = el(`<button aria-pressed="${!!prefs.bo3 === k}">${t}</button>`); b.onclick = () => { prefs.bo3 = k; savePrefs(); home(); }; g.append(b); }); return g; }
-  const rules = () => el('<p class="note" style="margin:0 0 14px">First to win two games. A coin flip starts game 1, then whoever lost the last game chooses who goes first. Decks stay the same.</p>');
+  const rules = () => el(`<p class="note" style="margin:0 0 14px">First to win two games. A coin flip starts game 1, then whoever lost the last game chooses who goes first. Decks stay the same.${entry(prefs.dir).think.know ? ` From game 2 on, ${esc(BOT)} remembers the deck you showed it.` : ''}</p>`);
   /** The start button. A match that is still open is never thrown away without asking. */
   function start(s) { const go = () => (prefs.bo3 ? begin() : newGame(prefs.h, prefs.b, prefs.first)), x = open(); if (!x) return go(); endSheet(!!s && s.match?.id === x.id, go); }
   /** After a game of a match. */
