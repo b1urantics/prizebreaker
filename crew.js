@@ -21,9 +21,11 @@ const Crew = (() => {
   const give = (d) => Promise.all(team.map((h) => Promise.race([say(h, { ...d, buf: d.buf.slice(0) }), wait(4000).then(() => { throw 0; })]).catch(() => { if (!h.dead) drop(h); })));
   // the same pieces and sums as in worker.js
   const pieces = (live, k0, n) => { const w = Math.max(1, Math.floor(8 / live.length)), a = []; for (let k = k0; k < k0 + n; k += w) for (let o = 0; o < live.length; o += 8) a.push({ k, o, n: Math.min(w, k0 + n - k), live: live.slice(o, o + 8), s: null }); return a; };
+  /** From 2.0 on, a race: every single result counts, not the sums. Option by option, the worlds in order. */
+  const single = (a, L, k0, n) => { const v = Array.from({ length: L }, () => Array(n)); for (const p of a) p.s.forEach((x, i) => { v[p.o + (i % p.live.length)][p.k - k0 + Math.floor(i / p.live.length)] = x; }); return v; };
   const gather = (a, L, k0) => { let m = 0; for (let i = 0; i < a.length; i++) { if (!a[i].s) break; if (i + 1 === a.length || a[i + 1].k !== a[i].k) m = a[i].k + a[i].n - k0; } const s = Array(L).fill(0); for (const p of a) if (p.k + p.n - k0 <= m) p.s.forEach((x, j) => { s[p.o + j] += x; }); return { n: m, s }; };
   /** One round, shared out. The bot's own worker joins when it is free; a piece a helper doesn't bring back is played out by it. */
-  function round(live, k0, n, ctx) {
+  function round(live, k0, n, ctx, race) {
     const list = pieces(live, k0, n), id = job, { main } = ctx; let next = 0, did = 0; const got = (p, s) => { if (!p.s) { p.s = s; ctx.at(++did / list.length); } };
     const ask1 = (h, p) => { const d = { op: 'try', job: id, live: p.live, k: p.k, n: p.n, think: ctx.think }; return h ? say(h, h.job === id ? d : ((h.job = id), { ...d, game: ctx.game })) : main(d); };
     const lane = async (h) => { while (next < list.length && !h?.dead) { const p = list[next++]; p.h = h; try { got(p, await ask1(h, p)); if (h) h.miss = 0; } catch (e) { if (!h) throw e; if (!h.dead) drop(h); return; } } };
@@ -32,25 +34,35 @@ const Crew = (() => {
       await Promise.all([lane(null), lane(null)]); await Promise.race([Promise.all(hs), wait(60)]);
       // what a helper hasn't brought back by now is played out here too, and whichever comes first counts: they are the same. One that is silent three times running is let go.
       for (const p of list) if (!p.s) { const s = await ask1(null, p); if (!p.s) { got(p, s); if (!p.h.dead && (p.h.miss = (p.h.miss || 0) + 1) > 2) drop(p.h); } }
-      return gather(list, live.length, k0);
+      return race ? single(list, live.length, k0, n) : gather(list, live.length, k0);
     };
   }
   /** The bot's choice, step by step as `decide` in worker.js makes it. No time limit here either. */
   async function together(base, cfg, game) {
     const w9 = W.w, main = (d) => (W.w === w9 ? ask(d) : new Promise(() => {})); // the person left, or the bot's worker was replaced: this choice is over
-    const call = (m) => main({ op: 'call', m }), t0 = now(); let w = null, tries = 0, w0 = 0, r = 0, rs = 1; const at = (x) => { if (W.w === w9) thinking(w0 + (1 - w0) * (r + x) / rs); }, ctx = () => ({ think, game, main, at }); const setup = (seed) => ({ base: seed, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0, own: cfg.own || 0, bk: cfg.bk || 0, lf: cfg.lf || 0 });
-    const each = (h) => { const rounds = Math.ceil(Math.log2(h.live.length)); return { rounds, n: Math.max(2, Math.floor(cfg.sims / rounds / h.live.length)) }; };
+    const call = (m) => main({ op: 'call', m }), t0 = now(), seed0 = base, race = cfg.race || 0; let w = null, tries = 0, w0 = 0, r = 0, rs = 1; const at = (x) => { if (W.w === w9) thinking(w0 + (1 - w0) * (r + x) / rs); }, ctx = () => ({ think, game, main, at }); const setup = (seed, skip) => race ? { ...cfg, base: seed0, skip } : ({ base: seed, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0, own: cfg.own || 0, bk: cfg.bk || 0, lf: cfg.lf || 0 });
+    const each = (h) => { if (race) return { rounds: 1, n: Math.min(cfg.w0, race) }; const rounds = Math.ceil(Math.log2(h.live.length)); return { rounds, n: Math.max(2, Math.floor(cfg.sims / rounds / h.live.length)) }; };
     let h = null, first = null, think = null; job++;
     if (cfg.win) {
       w = await call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20, all: cfg.ws });
-      if (w.i >= 0) { const lead = team[0]; think = setup(w.then); lead.job = job; const ready = say(lead, { op: 'try', job, think, game }).then((a) => { if (h) return; h = a; if (h.prior && h.live.length > 1 && cfg.sims) { rs = each(h).rounds; first = round(h.live, 0, each(h).n, { ...ctx(), at: () => {} }); } }).catch(() => {});
+      if (w.i >= 0) { const lead = team[0]; think = setup(w.then, cfg.ws); lead.job = job; const ready = say(lead, { op: 'try', job, think, game }).then((a) => { if (h) return; h = a; if (h.prior && h.live.length > 1 && cfg.sims) { rs = each(h).rounds; first = round(h.live, 0, each(h).n, { ...ctx(), at: () => {} }, race); } }).catch(() => {});
         for (w0 = 0.3, tries = 20; tries < cfg.ws; tries += 20) { w = await call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20, more: 1 }); if (W.w === w9) thinking(w0 * tries / cfg.ws); }
-        if (!h && think.base === w.base) { await Promise.race([ready, wait(60)]); if (!h) { const a = await main({ op: 'try', job, think }); h ||= a; } } }
+        if (!h && (race || think.base === w.base)) { await Promise.race([ready, wait(60)]); if (!h) { const a = await main({ op: 'try', job, think }); h ||= a; } } }
       base = w.base; }
     const won = () => { job++; return { i: w.i, tries, est: 2 * w.p - 1, ms: now() - t0, win: 1 }; }, beats = (v) => w && w.p > 0.05 && w.p > 0.5 * (1 + v);
     if (w && w.p >= 0.85) return won();
-    if (!h || think.base !== base) { job++; first = null; think = setup(base); h = await main({ op: 'try', job, think }); }
+    if (!h || (!race && think.base !== base)) { job++; first = null; think = setup(base, w && w.i >= 0 ? cfg.ws : 0); h = await main({ op: 'try', job, think }); }
     if (!h.prior || h.live.length < 2 || !cfg.sims) return beats(0) ? won() : { i: h.live[0], tries, est: h.v, ms: now() - t0 };
+    if (race) { // as in worker.js
+      let live = h.live.map((i, j) => ({ i, p: h.prior[j], v: [] })), best = live[0], v = h.v; r = 0;
+      for (let k = 0; k < race && live.length > 1;) {
+        const n = Math.min(k ? Math.max(k >> 1, 4) : cfg.w0, race - k); r = k / n; rs = race / n; // how far: worlds done, out of all there could be
+        const got = await (first || round(live.map((l) => l.i), k, n, ctx(), race))(); first = null;
+        got.forEach((x, j) => live[j].v.push(...x)); k += n; tries += n * live.length;
+        const c = await call({ ...cfg, op: 'cut', prior: live.map((l) => l.p), v: live.map((l) => l.v) }); best = live[c.best]; v = c.v; live = c.keep.map((j) => live[j]);
+      }
+      if (beats(v)) return won(); return { i: best.i, tries, est: Math.max(-1, Math.min(1, v)), ms: now() - t0 };
+    }
     let live = h.live.map((i, j) => ({ i, lp: Math.log(Math.max(h.prior[j], 1e-30)), s: 0, n: 0 })), k = 0; const { rounds } = each(h); rs = rounds;
     for (; r < rounds; r++) {
       const n = Math.max(2, Math.floor(cfg.sims / rounds / live.length)), got = await (first || round(live.map((l) => l.i), k, n, ctx()))(); first = null; k += n; tries += got.n * live.length;

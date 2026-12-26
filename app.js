@@ -66,16 +66,16 @@ async function loadBot(v, deck, progress) {
 // the deck you picked. Files are fetched once the guess is likely; until then, or with no connection, the deck's own player and the general one stand in.
 const Theirs = { deck: null, met: new Set(), busy: new Map(), no: new Map(), clear() { this.deck = null; this.met.clear(); this.busy.clear(); } };
 /** The file with deck a's matchup player against b: [file, bytes, a's is the second half]. From 1.8 on a few near copies of a list (`twins`) are met with the player for that list. */
-const pairOf = (v, a, b) => { for (const o of [b, v.twins?.[b]]) { const p = o && (o === b || o !== a) && v.packs?.[[a, o].sort().join('__')]; if (p) return [p[0], p[1], a > o]; } }, way = (buf, second) => { const k = new DataView(buf).getUint32(4, true), b = second ? buf.slice(8 + k) : buf.slice(8, 8 + k); return b.byteLength ? b : null; };
+const pairOf = (v, a, b) => { for (const o of [b, v.twins?.[b]]) { const p = o && (o === b || o !== a || v.think.race) && v.packs?.[[a, o].sort().join('__')]; if (p) return [p[0], p[1], a > o]; } }, way = (buf, second) => { const k = new DataView(buf).getUint32(4, true), b = second ? buf.slice(8 + k) : buf.slice(8, 8 + k); return b.byteLength ? b : null; };
 async function theirs() {
   if (!ver.think.own) return; const { deck, meets } = await call({ op: 'lean' }), v = ver, me = game?.b, fresh = [];
   const get = (f) => { if (!f) return { bad: true }; if (Date.now() < (Theirs.no.get(f[0]) || 0)) return { bad: true }; let x = Theirs.busy.get(f[0]);
     if (!x) { x = { got: null }; Theirs.busy.set(f[0], x); fresh.push(x); fileBytes(v.dir, f[0] + '.bin', f[1]).then((b) => { x.got = b; }).catch(() => { x.bad = true; Theirs.no.set(f[0], Date.now() + 20000); Theirs.busy.delete(f[0]); }); } return x; };
-  const at = meets && pairOf(v, me, meets), to = deck && pairOf(v, deck, me), mine = at && !Theirs.met.has(meets) ? get(at) : null, net = deck && v.players[deck] && Theirs.deck !== deck ? get([v.players[deck], v.bytes.net]) : null, pair = net && get(to);
+  const at = meets && pairOf(v, me, meets), to = deck && pairOf(v, deck, me), mine = at && !Theirs.met.has(meets) ? get(at) : null, net = deck && v.players[deck] && Theirs.deck !== deck ? get([v.players[deck], v.bytes.net]) : null, pair = net && get(to), fix = net && v.think.mf && v.fix?.[deck] ? get(v.fix[deck]) : null; // from 2.0 on: the other deck's correction too
   for (let i = 0; i < 30 && fresh.some((x) => !x.got && !x.bad); i++) await wait(20); // waits 0.6 seconds at most, once a file; a slow download finishes while the game goes on
   if (ver !== v || game?.b !== me) return;
   if (mine?.got) { const b = way(mine.got, at[2]); Theirs.met.add(meets); if (b) await both({ op: 'vs', deck: meets, buf: b }); }
-  if (net?.got && (pair.got || pair.bad)) { await both({ op: 'theirs', deck, buf: net.got, vs: pair.got ? way(pair.got, to[2]) : null }); Theirs.deck = deck; Theirs.busy.delete(v.players[deck]); }
+  if (net?.got && (pair.got || pair.bad) && (!fix || fix.got || fix.bad)) { await both({ op: 'theirs', deck, buf: net.got, fix: fix?.got || null, vs: pair.got ? way(pair.got, to[2]) : null }); Theirs.deck = deck; Theirs.busy.delete(v.players[deck]); }
 }
 /** From 1.8 on: does the bot go second when the choice is its own? In general by its own deck, and by both decks once an earlier game of the match has shown yours. */
 const second = (v, b, know) => (v.second || []).some((l) => { const [x, y] = l.split(' '); return know ? !!y && ((x === b && y === know) || (x === know && y === b)) : !y && x === b; });
@@ -411,7 +411,7 @@ async function newGame(h, b, first, m) {
 }
 async function resumeGame(g) {
   const v = index.versions.find((x) => x.dir === g.dir); if (!v) return sheet({ title: 'That bot version is missing', sub: `This game was played against ${g.bot} ${g.v}.`, foot: [btn('Close', () => shut())] });
-  if (!(await withLoad('Opening your game', (p) => loadBot(v, g.b, p)))) { if (!$('#table').hidden) home(); return; }
+  if (!(await withLoad('Opening your game', (p) => loadBot(v, g.b, p).catch((e) => { if (!v.away) throw e; return loadBot(v, 'none', p); })))) { if (!$('#table').hidden) home(); return; } // a version that came off finishes an open game with its general player
   Match.resumed(g); busy = true; openTable(); try { await call({ op: 'deal', h: g.h, b: g.b, seed: g.seed, know: g.know }); await call({ op: 'first', v: g.first }); V = await ask({ op: 'replay', list: g.ch }); game = g; window.Pics.warm(g.h, g.b); draw(); await loop(); } catch (e) { game = g; crash(e); } busy = false;
 }
 function openTable() { $('#home').hidden = true; $('#table').hidden = false; skeleton(); fit(); }

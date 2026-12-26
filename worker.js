@@ -14,17 +14,30 @@
   /** Tries for every option of `live` in the guessed worlds k0 to k0+n, in pieces of about 8. Every try depends only on its own number, so it doesn't matter who plays it out, or when. */
   const pieces = (live, k0, n) => { const W = Math.max(1, Math.floor(8 / live.length)), a = []; for (let k = k0; k < k0 + n; k += W) for (let o = 0; o < live.length; o += 8) a.push({ k, o, n: Math.min(W, k0 + n - k), live: live.slice(o, o + 8), s: null }); return a; };
   /** How many worlds every option got, and the sums over those: up to the first piece that is missing. */
+  /** From 2.0 on, a race: every single result counts, not the sums. Option by option, the worlds in order. */
+  const single = (a, L, k0, n) => { const v = Array.from({ length: L }, () => Array(n)); for (const p of a) p.s.forEach((x, i) => { v[p.o + (i % p.live.length)][p.k - k0 + Math.floor(i / p.live.length)] = x; }); return v; };
   const gather = (a, L, k0) => { let m = 0; for (let i = 0; i < a.length; i++) { if (!a[i].s) break; if (i + 1 === a.length || a[i + 1].k !== a[i].k) m = a[i].k + a[i].n - k0; } const s = Array(L).fill(0); for (const p of a) if (p.k + p.n - k0 <= m) p.s.forEach((x, j) => { s[p.o + j] += x; }); return { n: m, s }; };
   // The bot's choice. From 1.2 on, close to the end it first searches the rest of its turn for a win (cfg.win). Then as always:
   // try the likeliest options in the same guessed worlds, drop the worse half, repeat. There is no time limit: it always finishes all its tries.
+  // From 2.0 on (cfg.race): all legal options start in the same guessed worlds, one that falls clearly behind is dropped, and the rest go on, up to cfg.race worlds each.
   // `beat` tells the page how far it is, so a long think neither looks nor counts as stuck.
   async function decide({ base, cfg }, beat) {
-    const t0 = now(); let w = null, tries = 0, w0 = 0;
+    const t0 = now(), seed = base; let w = null, tries = 0, w0 = 0;
     if (cfg.win) { w = call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20 }); if (w.i >= 0) for (w0 = 0.3, tries = 20; tries < cfg.ws; tries += 20) { w = call({ op: 'win', base, win: cfg.win, own: cfg.own || 0, ws: 20, more: 1 }); await beat(w0 * tries / cfg.ws); } base = w.base; }
     const won = () => ({ i: w.i, tries, est: 2 * w.p - 1, ms: now() - t0, win: 1 });
     if (w && w.p >= 0.85) return won();
-    const h = call({ op: 'think', base, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0, own: cfg.own || 0, bk: cfg.bk || 0, lf: cfg.lf || 0 }), beats = (v) => w && w.p > 0.05 && w.p > 0.5 * (1 + v);
+    const h = call(cfg.race ? { ...cfg, op: 'think', base: seed, skip: w && w.i >= 0 ? cfg.ws : 0 } : { op: 'think', base, top: cfg.top, minp: cfg.minp, turns: cfg.turns, pz: cfg.pz || 0, spd: cfg.spd || 0, own: cfg.own || 0, bk: cfg.bk || 0, lf: cfg.lf || 0 }), beats = (v) => w && w.p > 0.05 && w.p > 0.5 * (1 + v);
     if (!h.prior || h.live.length < 2 || !cfg.sims) return beats(0) ? won() : { i: h.live[0], tries, est: h.v, ms: now() - t0 };
+    if (cfg.race) {
+      let live = h.live.map((i, j) => ({ i, p: h.prior[j], v: [] })), best = live[0], v = h.v;
+      for (let k = 0; k < cfg.race && live.length > 1;) {
+        const n = Math.min(k ? Math.max(k >> 1, 4) : cfg.w0, cfg.race - k), list = pieces(live.map((l) => l.i), k, n); let did = 0;
+        for (const p of list) { p.s = call({ op: 'run', live: p.live, k: p.k, n: p.n }).s; await beat(w0 + (1 - w0) * (k + (n * ++did) / list.length) / cfg.race); }
+        single(list, live.length, k, n).forEach((x, j) => live[j].v.push(...x)); k += n; tries += n * live.length;
+        const c = call({ ...cfg, op: 'cut', prior: live.map((l) => l.p), v: live.map((l) => l.v) }); best = live[c.best]; v = c.v; live = c.keep.map((j) => live[j]);
+      }
+      if (beats(v)) return won(); return { i: best.i, tries, est: Math.max(-1, Math.min(1, v)), ms: now() - t0 };
+    }
     let live = h.live.map((i, j) => ({ i, lp: Math.log(Math.max(h.prior[j], 1e-30)), s: 0, n: 0 })), k = 0;
     const rounds = Math.ceil(Math.log2(live.length)), at = (r, x) => beat(w0 + (1 - w0) * (r + x) / rounds);
     for (let r = 0; r < rounds; r++) {
@@ -86,7 +99,7 @@
       }
       case 'net': { if (!d.buf) { x.net(d.which, x.take(0), 0); return true; } const b = new Uint8Array(d.buf); x.net(d.which, put(b), b.length); return true; }
       case 'fix': { const b = new Uint8Array(d.buf); x.fix(put(b), b.length); return true; }
-      case 'theirs': { const at = [te.encode(d.deck), new Uint8Array(d.buf), new Uint8Array(d.vs || 0)].flatMap((y) => [put(y), y.length]); x.theirs(...at); return true; }
+      case 'theirs': { const at = [te.encode(d.deck), new Uint8Array(d.buf), new Uint8Array(d.vs || 0), ...(x.theirs2 ? [new Uint8Array(d.fix || 0)] : [])].flatMap((y) => [put(y), y.length]); (x.theirs2 || x.theirs)(...at); return true; }
       case 'vs': { const at = [te.encode(d.deck), new Uint8Array(d.buf)].flatMap((y) => [put(y), y.length]); x.vs(...at); return true; }
       case 'call': return call(d.m);
       case 'decide': return decide(d, beatOf(d.id));
